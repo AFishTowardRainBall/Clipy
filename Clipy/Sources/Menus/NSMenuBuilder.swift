@@ -156,10 +156,15 @@ extension NSMenuBuilder {
 private extension NSMenuBuilder {
     func makeSearchFieldItem() -> NSMenuItem {
         let field = MenuSearchField(firstHistoryItemNumber: firstItemNumber)
+        field.frame = NSRect(x: 8, y: 4, width: 244, height: 24)
+        field.autoresizingMask = [.width]
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 32))
+        container.addSubview(field)
         let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        // Disabled so the native first-item highlighting skips the search field.
-        item.isEnabled = false
-        item.view = field
+        // Enabled so the field also accepts mouse clicks; native first-item
+        // highlighting is redirected to the first selectable item on tracking.
+        item.isEnabled = true
+        item.view = container
         return item
     }
 

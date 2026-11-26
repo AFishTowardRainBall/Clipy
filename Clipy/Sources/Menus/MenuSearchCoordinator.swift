@@ -101,6 +101,7 @@ final class MenuSearchCoordinator {
         context.query = ""
         context.searchField.stringValue = ""
         replaceItems(of: context, with: context.snapshot)
+        highlightFirstSelectableItem(in: context.menu)
     }
 
     @MainActor
@@ -197,6 +198,18 @@ final class MenuSearchCoordinator {
             items.append(contentsOf: context.bottomItems)
         }
         replaceItems(of: context, with: items)
+        highlightFirstSelectableItem(in: context.menu)
+    }
+
+    @MainActor
+    private func highlightFirstSelectableItem(in menu: NSMenu) {
+        let selector = NSSelectorFromString("highlightItem:")
+        guard menu.responds(to: selector) else { return }
+        let first = menu.items.first { item in
+            !item.isSeparatorItem && !item.isHidden && item.isEnabled
+                && (item.action != nil || item.submenu != nil)
+        }
+        menu.perform(selector, with: first)
     }
 
     @MainActor

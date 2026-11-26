@@ -43,7 +43,9 @@ final class MenuSearchField: NSSearchField {
     }
 
     private func setup() {
-        placeholderString = String(localized: .search)
+        let placeholder = String(localized: "Search")
+        placeholderString = placeholder
+        (cell as? NSSearchFieldCell)?.placeholderString = placeholder
         sendsWholeSearchString = false
         delegate = self
         autoresizingMask = [.width]
@@ -103,7 +105,10 @@ final class MenuSearchField: NSSearchField {
         guard let editor = currentEditor() else {
             return super.performKeyEquivalent(with: event)
         }
-        editor.insertText(characters)
+        // Forward the raw key event so the field editor runs the full input
+        // pipeline (interpretKeyEvents -> IME). insertText would bypass the IME
+        // and make CJK input impossible inside the menu.
+        editor.keyDown(with: event)
         return true
     }
 
