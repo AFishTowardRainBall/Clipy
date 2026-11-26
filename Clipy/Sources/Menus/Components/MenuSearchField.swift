@@ -66,9 +66,16 @@ final class MenuSearchField: NSSearchField {
         Task { [weak self] in
             guard let self, let window = self.window, window.isVisible else { return }
             window.makeFirstResponder(self)
-            // The IME only receives events once the field editor's input
-            // context is active.
             (self.currentEditor() as? NSTextView)?.inputContext?.activate()
+            // Diagnostic: confirm whether the IME input context is usable
+            // inside the menu's tracking window. Inspect with:
+            // log show --predicate 'process == "Clipy"' --last 5m | grep MenuSearch
+            let editor = self.currentEditor()
+            NSLog("[MenuSearch] keyWindow=%@ firstResponder=%@ editor=%@ inputContext=%@",
+                  window.isKeyWindow.description,
+                  String(describing: window.firstResponder),
+                  String(describing: editor),
+                  String(describing: (editor as? NSTextView)?.inputContext))
         }
     }
 
@@ -89,19 +96,11 @@ final class MenuSearchField: NSSearchField {
     // MARK: - Key Equivalents
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let editor = currentEditor() as? NSTextView
-
-        // While an IME composition is in progress let the input method consume
-        // the event first: the candidate window owns arrows, Return, Escape and
-        // digits during composition.
-        if editor?.hasMarkedText() == true,
-           editor?.inputContext?.handleEvent(event) == true {
-            return true
-        }
-
+        // Minimal control experiment: only explicit menu behaviors are handled
+        // here. Printable characters are NOT intercepted, so they follow
+        // AppKit's default first-responder / field-editor text input pipeline.
         switch event.keyCode {
         case Self.escapeKeyCode:
-            // With a query: clear it. Empty: let the menu close itself.
             guard !stringValue.isEmpty else { return false }
             stringValue = ""
             onTextChange?()
@@ -119,29 +118,13 @@ final class MenuSearchField: NSSearchField {
         guard modifiers.subtracting([.shift, .capsLock]).isEmpty else {
             return super.performKeyEquivalent(with: event)
         }
-        guard let characters = event.characters, !characters.isEmpty else {
-            return super.performKeyEquivalent(with: event)
-        }
-        let scalars = Array(characters.unicodeScalars)
-        guard scalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7F }) else {
-            return super.performKeyEquivalent(with: event)
-        }
+        guard let characters = event.characters, !characters.isEmpty,
+              stringValue.isEmpty,
+              characters.unicodeScalars.allSatisfy({ (0x30...0x39).contains($0.value) }),
+              let number = Int(characters)
+        else { return false }
         // Empty field: digits keep pasting the matching history item.
-        if stringValue.isEmpty, scalars.allSatisfy({ (0x30...0x39).contains($0.value) }),
-           let number = Int(characters) {
-            performHistoryItem(number: number)
-            return true
-        }
-        guard let editor else {
-            return super.performKeyEquivalent(with: event)
-        }
-        // Hand the raw event to the input context first: it is the official IME
-        // entry point and starts the marked-text composition. Fall back to the
-        // field editor for plain text insertion.
-        if editor.inputContext?.handleEvent(event) == true {
-            return true
-        }
-        editor.keyDown(with: event)
+        performHistoryItem(number: number)
         return true
     }
 
