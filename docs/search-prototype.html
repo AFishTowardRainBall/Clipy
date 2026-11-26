@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clipy 原生菜单搜索 — 交互原型</title>
+<style>
+  :root {
+    --menu-bg: rgba(242, 242, 242, 0.96);
+    --item-hover: #0a60ff;
+    --text: #1d1d1f;
+    --text-2: #8e8e93;
+    --divider: rgba(0, 0, 0, 0.10);
+    --field-bg: #ffffff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+    background: linear-gradient(160deg, #e8ebf0 0%, #d8dde5 50%, #cfd6df 100%);
+    min-height: 100vh;
+    padding: 48px 32px;
+    color: var(--text);
+  }
+  h1 { font-size: 22px; font-weight: 600; text-align: center; margin-bottom: 6px; }
+  .subtitle { text-align: center; font-size: 13px; color: #555; margin-bottom: 40px; }
+
+  .panels { display: flex; gap: 40px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  .panel { display: flex; flex-direction: column; align-items: center; }
+  .panel-label {
+    font-size: 13px; font-weight: 600; color: #333;
+    background: rgba(255,255,255,0.7); border-radius: 20px;
+    padding: 6px 16px; margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  /* ---------- macOS 菜单 ---------- */
+  .menu {
+    width: 300px;
+    background: var(--menu-bg);
+    backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px);
+    border-radius: 12px;
+    border: 0.5px solid rgba(0,0,0,0.18);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.12);
+    padding: 5px;
+    font-size: 13px;
+    overflow: hidden;
+  }
+  /* 搜索框 */
+  .searchbar {
+    display: flex; align-items: center; gap: 6px;
+    margin: 5px 5px 7px;
+    height: 24px; padding: 0 8px;
+    background: var(--field-bg);
+    border: 0.5px solid rgba(0,0,0,0.15);
+    border-radius: 12px;
+    color: var(--text-2);
+  }
+  .searchbar svg { flex: none; opacity: 0.55; }
+  .searchbar .ph { font-size: 13px; }
+  .searchbar .val { font-size: 13px; color: var(--text); flex: 1; }
+  .searchbar .caret {
+    width: 1px; height: 14px; background: #0a60ff;
+    animation: blink 1s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .searchbar .clear {
+    flex: none; width: 14px; height: 14px; border-radius: 50%;
+    background: #c7c7cc; color: #fff; font-size: 9px; line-height: 14px;
+    text-align: center; font-weight: 700;
+  }
+  .searchbar .badge {
+    margin-left: auto; font-size: 10px; color: var(--text-2);
+    background: rgba(0,0,0,0.05); border-radius: 8px; padding: 1px 6px;
+  }
+
+  .section { font-size: 11px; color: var(--text-2); padding: 4px 10px 3px; }
+  .item {
+    display: flex; align-items: center; gap: 0;
+    padding: 2.5px 10px; border-radius: 4px;
+    line-height: 17px;
+  }
+  .item .num {
+    min-width: 20px; text-align: right; margin-right: 10px;
+    color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 12px;
+  }
+  .item .txt { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .tag { color: var(--text-2); font-size: 12px; }
+  .item .kw { background: #ffe89c; border-radius: 2px; }
+  .item .shortcut { margin-left: 14px; color: var(--text-2); font-size: 12px; }
+  .item .arrow { color: var(--text-2); font-size: 11px; margin-left: 8px; }
+  .item .thumb {
+    width: 15px; height: 19px; border-radius: 2px; margin-right: 5px;
+    background: #222; flex: none;
+  }
+  .item.selected {
+    background: var(--item-hover); color: #fff;
+  }
+  .item.selected .num, .item.selected .tag,
+  .item.selected .shortcut, .item.selected .arrow { color: rgba(255,255,255,0.85); }
+  .item.selected .kw { background: rgba(255,255,255,0.35); color: #fff; }
+  .divider { height: 1px; background: var(--divider); margin: 4px 8px; }
+
+  .folder-row { color: var(--text-2); }
+  .note {
+    font-size: 11px; color: var(--text-2); padding: 4px 10px 2px;
+    font-style: normal;
+  }
+
+  /* ---------- 键盘说明 ---------- */
+  .keys {
+    max-width: 720px; margin: 44px auto 0;
+    background: rgba(255,255,255,0.75);
+    border-radius: 14px; padding: 22px 28px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    backdrop-filter: blur(20px);
+  }
+  .keys h2 { font-size: 15px; margin-bottom: 14px; }
+  .keys table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .keys th { text-align: left; padding: 6px 10px; color: var(--text-2); font-weight: 500; border-bottom: 1px solid rgba(0,0,0,0.08); }
+  .keys td { padding: 7px 10px; border-bottom: 1px solid rgba(0,0,0,0.05); }
+  kbd {
+    display: inline-block; min-width: 20px; text-align: center;
+    background: #fff; border: 1px solid #c9c9ce; border-bottom-width: 2px;
+    border-radius: 5px; padding: 1px 6px; font-size: 12px;
+    font-family: -apple-system, sans-serif; margin-right: 4px;
+  }
+  .legend { font-size: 12px; color: #555; margin-top: 12px; line-height: 1.7; }
+  .legend b { color: var(--item-hover); }
+</style>
+</head>
+<body>
+
+<h1>Clipy 原生菜单搜索 — 交互原型</h1>
+<div class="subtitle">红框位置内嵌搜索框 · 唤起即输入 · 实时过滤 · 上限 历史10 + 片段10</div>
+
+<div class="panels">
+
+  <!-- ============ 状态一：初始完整菜单 ============ -->
+  <div class="panel">
+    <div class="panel-label">状态 ① · 唤起面板（搜索框为空，已自动聚焦）</div>
+    <div class="menu">
+      <div class="searchbar">
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.5" stroke="#8e8e93" stroke-width="1.4"/><path d="M9.5 9.5L12.5 12.5" stroke="#8e8e93" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <span class="ph">搜索</span><span class="caret"></span>
+        <span class="badge">数字键 1-9 = 快捷粘贴</span>
+      </div>
+
+
+      <div class="item"><span class="num">1</span><span class="txt">/Users/afish/workspace/code...</span></div>
+      <div class="item"><span class="num">2</span><span class="tag">(HTML)</span><span class="txt">Clipy</span></div>
+      <div class="item"><span class="num">3</span><span class="txt">mdtex2html</span></div>
+      <div class="item"><span class="num">4</span><span class="tag">(HTML)</span><span class="txt">你推荐的几个</span></div>
+      <div class="item"><span class="num">5</span><span class="txt">Clipy-</span></div>
+      <div class="item"><span class="num">6</span><span class="thumb"></span><span class="tag">(Image)</span></div>
+      <div class="item"><span class="num">7</span><span class="txt">我看不懂了，你思考我这些问题的核心问题是什么…</span></div>
+      <div class="item"><span class="num">8</span><span class="txt">当你连续提问，但越来越看不懂 AI 在说什么鬼话的时候…</span></div>
+      <div class="item"><span class="num">9</span><span class="tag">(HTML)</span><span class="txt">截图解读："4.9 → 5.9" 不是软件变了范围</span></div>
+      <div class="item"><span class="num">10</span><span class="tag">(HTML)</span><span class="txt">截图解读："4.9 → 5.9" 不是软件变了范围</span></div>
+      <div class="item folder-row"><span class="num">13-310</span><span class="txt"></span><span class="arrow">▶</span></div>
+
+      <div class="divider"></div>
+      <div class="section">片断</div>
+      <div class="item folder-row"><span class="txt">常用信息</span><span class="arrow">▶</span></div>
+      <div class="item folder-row"><span class="txt">promot</span><span class="arrow">▶</span></div>
+      <div class="item folder-row"><span class="txt">写作 promot</span><span class="arrow">▶</span></div>
+      <div class="item folder-row"><span class="txt">编程 promot</span><span class="arrow">▶</span></div>
+
+      <div class="divider"></div>
+      <div class="item"><span class="txt">清除历史</span></div>
+      <div class="item"><span class="txt">编辑片断…</span></div>
+      <div class="item"><span class="txt">设置…</span><span class="shortcut">⌘,</span></div>
+      <div class="item"><span class="txt">退出 Clipy</span></div>
+    </div>
+  </div>
+
+  <!-- ============ 状态二：输入过滤态 ============ -->
+  <div class="panel">
+    <div class="panel-label">状态 ② · 直接打字 "clipy" → 实时过滤</div>
+    <div class="menu">
+      <div class="searchbar">
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.5" stroke="#8e8e93" stroke-width="1.4"/><path d="M9.5 9.5L12.5 12.5" stroke="#8e8e93" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <span class="val">clipy</span><span class="caret"></span>
+        <span class="clear">×</span>
+        <span class="badge">↑↓ 选择 · ⏎ 粘贴</span>
+      </div>
+
+
+      <div class="item selected"><span class="num">1</span><span class="tag">(HTML)</span><span class="txt"><span class="kw">Clipy</span></span></div>
+      <div class="item"><span class="num">2</span><span class="txt"><span class="kw">Clipy</span>-</span></div>
+      <div class="note">仅显示前 10 条匹配（当前 2 条）</div>
+
+      <div class="section">片断</div>
+      <div class="item"><span class="num">3</span><span class="txt">[常用信息] <span class="kw">Clipy</span> 快捷键备忘</span></div>
+      <div class="item"><span class="num">4</span><span class="txt">[编程 promot] <span class="kw">Clipy</span> fork 说明</span></div>
+
+      <div class="divider"></div>
+      <div class="item"><span class="txt">清除历史</span></div>
+      <div class="item"><span class="txt">编辑片断…</span></div>
+      <div class="item"><span class="txt">设置…</span><span class="shortcut">⌘,</span></div>
+      <div class="item"><span class="txt">退出 Clipy</span></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ============ 键盘行为 ============ -->
+<div class="keys">
+  <h2>键盘行为（双态规则）</h2>
+  <table>
+    <tr><th>按键</th><th>搜索框为空</th><th>搜索框有内容</th></tr>
+    <tr><td><kbd>1</kbd>–<kbd>9</kbd> 数字</td><td><b>走原快捷键</b>，直接粘贴对应历史项</td><td>进入搜索框，触发过滤</td></tr>
+    <tr><td>字母 / 符号 / 中文</td><td>进入搜索框，触发过滤</td><td>进入搜索框，触发过滤</td></tr>
+    <tr><td><kbd>↑</kbd><kbd>↓</kbd></td><td>菜单高亮移动（系统默认）</td><td>在过滤结果中移动高亮（如图蓝色项）</td></tr>
+    <tr><td><kbd>⏎</kbd> Enter</td><td>—</td><td>粘贴高亮项；无高亮时粘贴第一条</td></tr>
+    <tr><td><kbd>esc</kbd></td><td>关闭面板</td><td>清空搜索词，恢复完整菜单</td></tr>
+    <tr><td><kbd>⌘</kbd>, 等修饰键</td><td colspan="2">不拦截，正常走菜单快捷键</td></tr>
+  </table>
+  <div class="legend">
+    说明：<b>蓝色高亮</b>为当前 Enter 将粘贴的条目；匹配关键词<b>黄色标记</b>；匹配项从 1 重新编号，
+    数字键可直接选结果；底部「清除历史 / 编辑片断 / 设置 / 退出」始终保留。
+    历史区不显示分组标题（搜索框即历史区锚点），「片断」标题保留。
+  </div>
+</div>
+
+</body>
+</html>

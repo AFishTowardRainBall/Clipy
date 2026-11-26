@@ -10,7 +10,7 @@
 //  Copyright © 2015-2018 Clipy Project.
 //
 
-import AlternativeMenu
+
 import Cocoa
 import Combine
 import Dependencies
@@ -20,14 +20,14 @@ final class MenuManager: NSObject {
 
     // MARK: - Properties
     @MainActor private var preparedMenus: [MenuType: NSMenu] = [:]
-    @MainActor private var searchMenu: AlternaiveSearchMenu?
+
     @MainActor private lazy var statusBarItem: NSStatusItem = {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.toolTip = Bundle.main.appName
         return item
     }()
     private let nativeBuilder: NSMenuBuilder
-    private let alternativeBuilder: AlternativeMenuBuilder
+    private let menuSearchCoordinator: MenuSearchCoordinator
 
     @Dependency(\.pasteboardHistoryRepository)
     private var pasteboardHistoryRepository
@@ -61,7 +61,7 @@ final class MenuManager: NSObject {
     override init() {
         let nativeBuilder = NSMenuBuilder()
         self.nativeBuilder = nativeBuilder
-        self.alternativeBuilder = AlternativeMenuBuilder(nativeBuilder: nativeBuilder)
+        self.menuSearchCoordinator = MenuSearchCoordinator(builder: nativeBuilder)
         super.init()
     }
 
@@ -75,31 +75,19 @@ final class MenuManager: NSObject {
 extension MenuManager {
     @MainActor
     func popUpMenu(_ type: MenuType) {
-        popUpMenu(preparedMenus[type], scope: .menu(type))
+        popUp(preparedMenus[type])
     }
 
     @MainActor
     func popUpSnippetFolder(_ folderDetail: SnippetFolderDetail) {
-        let menu = nativeBuilder.makeSnippetFolderMenu(detail: folderDetail)
-        popUpMenu(menu, scope: .snippetFolder(folderDetail.folder.id))
+        guard let menu = nativeBuilder.makeSnippetFolderMenu(detail: folderDetail) else { return }
+        menuSearchCoordinator.register(menu: menu)
+        popUp(menu)
     }
 
     @MainActor
-    private func popUpMenu(_ menu: NSMenu?, scope: MenuSearchScope) {
+    private func popUp(_ menu: NSMenu?) {
         guard let menu else { return }
-        guard showsSearchBar else {
-            popUp(menu)
-            return
-        }
-        if searchMenu?.scope != scope {
-            searchMenu?.dismiss()
-            searchMenu = AlternaiveSearchMenu(scope: scope, builder: alternativeBuilder)
-        }
-        searchMenu?.present(initialItems: alternativeBuilder.makeItems(from: menu.items))
-    }
-
-    @MainActor
-    private func popUp(_ menu: NSMenu) {
         if highlightsFirstItemOnPopUp {
             menu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         } else {
@@ -134,6 +122,7 @@ private extension MenuManager {
         Publishers.MergeMany(
             [
                 $reordersClipsAfterPasting.changeEvents(),
+                $showsSearchBar.changeEvents(),
                 $showsClearHistoryMenuItem.changeEvents(),
                 $maximumHistoryCount.changeEvents(),
                 Shared(.showsSnippetsAboveHistory).changeEvents(),
@@ -168,11 +157,17 @@ extension MenuManager {
             histories: histories,
             folders: snippetFolderDetails
         )
+        let history = nativeBuilder.makeHistoryMenu(details: histories)
+        let snippet = nativeBuilder.makeSnippetMenu(details: snippetFolderDetails)
         preparedMenus = [
             .main: main,
-            .history: nativeBuilder.makeHistoryMenu(details: histories),
-            .snippet: nativeBuilder.makeSnippetMenu(details: snippetFolderDetails)
+            .history: history,
+            .snippet: snippet
         ]
+        menuSearchCoordinator.prepareForRegistration()
+        menuSearchCoordinator.register(menu: main)
+        menuSearchCoordinator.register(menu: history)
+        menuSearchCoordinator.register(menu: snippet)
         statusBarItem.menu = main
     }
 }
