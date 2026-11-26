@@ -85,14 +85,14 @@ final class MenuSearchField: NSSearchField {
 
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         guard modifiers.subtracting([.shift, .capsLock]).isEmpty else {
-            return super.performKeyEquivalent(event)
+            return super.performKeyEquivalent(with: event)
         }
         guard let characters = event.characters, !characters.isEmpty else {
-            return super.performKeyEquivalent(event)
+            return super.performKeyEquivalent(with: event)
         }
         let scalars = Array(characters.unicodeScalars)
         guard scalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7F }) else {
-            return super.performKeyEquivalent(event)
+            return super.performKeyEquivalent(with: event)
         }
         // Empty field: digits keep pasting the matching history item.
         if stringValue.isEmpty, scalars.allSatisfy({ (0x30...0x39).contains($0.value) }),
@@ -101,7 +101,7 @@ final class MenuSearchField: NSSearchField {
             return true
         }
         guard let editor = currentEditor() else {
-            return super.performKeyEquivalent(event)
+            return super.performKeyEquivalent(with: event)
         }
         editor.insertText(characters)
         return true
@@ -177,7 +177,7 @@ final class MenuSearchField: NSSearchField {
 
 // MARK: - Text Observation
 
-extension MenuSearchField: NSTextFieldDelegate {
+extension MenuSearchField: NSSearchFieldDelegate {
     func controlTextDidChange(_ obj: Notification) {
         onTextChange?()
     }

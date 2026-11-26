@@ -16,7 +16,7 @@ import Sharing
 /// resets it to the snapshot and focuses the search field; typing filters the
 /// items down to the matching histories and snippets while keeping the bottom
 /// action items in place.
-@MainActor
+
 final class MenuSearchCoordinator {
 
     // MARK: - Constants
@@ -51,10 +51,12 @@ final class MenuSearchCoordinator {
     // MARK: - Registration
 
     /// Drops the contexts of menus that are no longer prepared.
+    @MainActor
     func prepareForRegistration() {
         contexts.removeAll()
     }
 
+    @MainActor
     func register(menu: NSMenu) {
         let snapshot = menu.items
         guard let searchItem = snapshot.first,
@@ -91,6 +93,7 @@ final class MenuSearchCoordinator {
 
     // MARK: - Search
 
+    @MainActor
     private func reset(_ context: Context?) {
         guard let context else { return }
         context.searchTask?.cancel()
@@ -100,6 +103,7 @@ final class MenuSearchCoordinator {
         replaceItems(of: context, with: context.snapshot)
     }
 
+    @MainActor
     private func handleTextChange(of context: Context?) {
         guard let context else { return }
         context.searchTask?.cancel()
@@ -124,7 +128,7 @@ final class MenuSearchCoordinator {
                 repository: historyRepository
             )
             async let snippets = Self.searchSnippets(query, repository: snippetRepository)
-            let results = await (histories, snippets)
+            let results = await (histories: histories, snippets: snippets)
             guard !Task.isCancelled, context.query == query else { return }
             self.rebuild(context, histories: results.histories, snippets: results.snippets)
         }
@@ -155,6 +159,7 @@ final class MenuSearchCoordinator {
 
     // MARK: - Rebuilding
 
+    @MainActor
     private func rebuild(
         _ context: Context,
         histories: [PasteboardHistoryDetail],
@@ -194,6 +199,7 @@ final class MenuSearchCoordinator {
         replaceItems(of: context, with: items)
     }
 
+    @MainActor
     private func makeNoResultsItem() -> NSMenuItem {
         let title = String(localized: .noSearchResults)
         let item = NSMenuItem(title: title, action: nil)
@@ -208,6 +214,7 @@ final class MenuSearchCoordinator {
         return item
     }
 
+    @MainActor
     private func replaceItems(of context: Context, with items: [NSMenuItem]) {
         let menu = context.menu
         menu.removeAllItems()
