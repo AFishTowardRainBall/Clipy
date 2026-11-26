@@ -47,6 +47,9 @@ final class MenuSearchField: NSSearchField {
         placeholderString = placeholder
         (cell as? NSSearchFieldCell)?.placeholderString = placeholder
         sendsWholeSearchString = false
+        bezelStyle = .roundedBezel
+        isBordered = true
+        focusRingType = .none
         delegate = self
         autoresizingMask = [.width]
     }
@@ -63,12 +66,39 @@ final class MenuSearchField: NSSearchField {
         Task { [weak self] in
             guard let self, let window = self.window, window.isVisible else { return }
             window.makeFirstResponder(self)
+            // The IME only receives events once the field editor's input
+            // context is active.
+            (self.currentEditor() as? NSTextView)?.inputContext?.activate()
         }
+    }
+
+    // MARK: - Mouse
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if let window, window.firstResponder !== self {
+            window.makeFirstResponder(self)
+        }
+        // Let the cell place the insertion point at the clicked position.
+        super.mouseDown(with: event)
     }
 
     // MARK: - Key Equivalents
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let editor = currentEditor() as? NSTextView
+
+        // While an IME composition is in progress let the input method consume
+        // the event first: the candidate window owns arrows, Return, Escape and
+        // digits during composition.
+        if editor?.hasMarkedText() == true,
+           editor?.inputContext?.handleEvent(event) == true {
+            return true
+        }
+
         switch event.keyCode {
         case Self.escapeKeyCode:
             // With a query: clear it. Empty: let the menu close itself.
@@ -102,12 +132,15 @@ final class MenuSearchField: NSSearchField {
             performHistoryItem(number: number)
             return true
         }
-        guard let editor = currentEditor() else {
+        guard let editor else {
             return super.performKeyEquivalent(with: event)
         }
-        // Forward the raw key event so the field editor runs the full input
-        // pipeline (interpretKeyEvents -> IME). insertText would bypass the IME
-        // and make CJK input impossible inside the menu.
+        // Hand the raw event to the input context first: it is the official IME
+        // entry point and starts the marked-text composition. Fall back to the
+        // field editor for plain text insertion.
+        if editor.inputContext?.handleEvent(event) == true {
+            return true
+        }
         editor.keyDown(with: event)
         return true
     }

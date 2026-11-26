@@ -156,7 +156,7 @@ extension NSMenuBuilder {
 private extension NSMenuBuilder {
     func makeSearchFieldItem() -> NSMenuItem {
         let field = MenuSearchField(firstHistoryItemNumber: firstItemNumber)
-        field.frame = NSRect(x: 8, y: 4, width: 244, height: 24)
+        field.frame = NSRect(x: 12, y: 5, width: 236, height: 22)
         field.autoresizingMask = [.width]
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 32))
         container.addSubview(field)
