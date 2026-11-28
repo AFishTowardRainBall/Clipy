@@ -224,13 +224,13 @@ final class ClipboardSearchPanelController: NSWindowController {
     private func position(panel: NSWindow, near point: NSPoint) {
         let screen = NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        var x = point.x - panelWidth / 2
-        var y = point.y - panelHeight - 4
+        var originX = point.x - panelWidth / 2
+        var originY = point.y - panelHeight - 4
 
-        if x + panelWidth > visible.maxX { x = visible.maxX - panelWidth - 8 }
-        if x < visible.minX { x = visible.minX + 8 }
-        if y < visible.minY { y = visible.minY + 8 }
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        if originX + panelWidth > visible.maxX { originX = visible.maxX - panelWidth - 8 }
+        if originX < visible.minX { originX = visible.minX + 8 }
+        if originY < visible.minY { originY = visible.minY + 8 }
+        panel.setFrameOrigin(NSPoint(x: originX, y: originY))
     }
 
     // MARK: - Selection
