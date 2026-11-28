@@ -36,8 +36,7 @@ final class NSMenuBuilder {
     private var thumbnailWidth
     @Shared(.thumbnailHeight)
     private var thumbnailHeight
-    @Shared(.showsSearchBar)
-    private var showsSearchBar
+
 
     var firstItemNumber: Int { startsMenuItemTitlesAtZero ? 0 : 1 }
 
@@ -48,9 +47,7 @@ extension NSMenuBuilder {
     func makeMainMenu(histories: [PasteboardHistoryDetail], folders: [SnippetFolderDetail]) -> NSMenu {
         let menu = NSMenu(title: Bundle.main.appName ?? "")
         menu.autoenablesItems = false
-        if showsSearchBar {
-            menu.addItem(makeSearchFieldItem())
-        }
+
 
         if showsSnippetsAboveHistory {
             addSnippetItems(menu, details: folders)
@@ -77,18 +74,14 @@ extension NSMenuBuilder {
 
     func makeHistoryMenu(details: [PasteboardHistoryDetail]) -> NSMenu {
         let menu = NSMenu(title: MenuType.history.rawValue)
-        if showsSearchBar {
-            menu.addItem(makeSearchFieldItem())
-        }
+
         addHistoryItems(menu, details: details)
         return menu
     }
 
     func makeSnippetMenu(details: [SnippetFolderDetail]) -> NSMenu {
         let menu = NSMenu(title: MenuType.snippet.rawValue)
-        if showsSearchBar {
-            menu.addItem(makeSearchFieldItem())
-        }
+
         addSnippetItems(menu, details: details)
         return menu
     }
@@ -97,9 +90,7 @@ extension NSMenuBuilder {
         guard let detail, detail.folder.isEnabled else { return nil }
 
         let menu = NSMenu(title: detail.folder.title)
-        if showsSearchBar {
-            menu.addItem(makeSearchFieldItem())
-        }
+
         menu.addItem(.sectionHeader(title: detail.folder.title))
         for (index, snippet) in detail.snippets.lazy.filter(\.isEnabled).enumerated() {
             menu.addItem(makeSnippetMenuItem(snippet, listNumber: firstItemNumber + index, font: menu.font))
@@ -154,19 +145,6 @@ extension NSMenuBuilder {
 }
 
 private extension NSMenuBuilder {
-    func makeSearchFieldItem() -> NSMenuItem {
-        let field = MenuSearchField(firstHistoryItemNumber: firstItemNumber)
-        field.frame = NSRect(x: 12, y: 5, width: 236, height: 22)
-        field.autoresizingMask = [.width]
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 32))
-        container.addSubview(field)
-        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        // Enabled so the field also accepts mouse clicks; native first-item
-        // highlighting is redirected to the first selectable item on tracking.
-        item.isEnabled = true
-        item.view = container
-        return item
-    }
 
     func makeSubmenuItem(_ title: String, font: NSFont) -> NSMenuItem {
         let subMenu = NSMenu(title: "")
@@ -178,11 +156,7 @@ private extension NSMenuBuilder {
     }
 
     func addHistoryItems(_ menu: NSMenu, details historyDetails: [PasteboardHistoryDetail]) {
-        // The search field acts as the anchor of the history section, so the
-        // header is only needed when the menu has no search field.
-        if !showsSearchBar {
-            menu.addItem(.sectionHeader(title: String(localized: .history)))
-        }
+        menu.addItem(.sectionHeader(title: String(localized: .history)))
 
         let firstIndex = firstItemNumber
         let inlineCount = min(max(inlineMenuItemLimit, 0), historyDetails.count)

@@ -6,17 +6,13 @@
 //
 
 import AppKit
-import Combine
 import Dependencies
 import Sharing
 
-/// Builds and owns the in-menu search state for every prepared menu.
-///
-/// Each registered menu takes a snapshot of its initial items. Tracking a menu
-/// resets it to the snapshot and focuses the search field; typing filters the
-/// items down to the matching histories and snippets while keeping the bottom
-/// action items in place.
-
+/// Drives the search panel that replaces the native menu when the search bar
+/// is enabled. Menu items built by `NSMenuBuilder` are bridged into panel rows;
+/// folder rows switch the panel to the folder contents and bottom action items
+/// stay at the end of the results.
 final class MenuSearchCoordinator {
 
     // MARK: - Constants
@@ -28,7 +24,11 @@ final class MenuSearchCoordinator {
     // MARK: - Properties
 
     private let builder: NSMenuBuilder
-    private var contexts: [ObjectIdentifier: Context] = [:]
+    private lazy var panelController = ClipboardSearchPanelController()
+    private var searchTask: Task<Void, Never>?
+    private var query = ""
+    private var initialRows: [ClipboardPanelRow] = []
+    private var bottomRows: [ClipboardPanelRow] = []
 
     @Dependency(\.pasteboardHistoryRepository)
     private var pasteboardHistoryRepository
@@ -48,70 +48,66 @@ final class MenuSearchCoordinator {
         self.builder = builder
     }
 
-    // MARK: - Registration
-
-    /// Drops the contexts of menus that are no longer prepared.
-    @MainActor
-    func prepareForRegistration() {
-        contexts.removeAll()
-    }
+    // MARK: - Presenting
 
     @MainActor
-    func register(menu: NSMenu) {
+    func popUpPanel(for menu: NSMenu?, at point: NSPoint = NSEvent.mouseLocation) {
+        guard let menu else { return }
+        searchTask?.cancel()
+        query = ""
+
         let snapshot = menu.items
-        guard let searchItem = snapshot.first,
-              let searchField = searchItem.view as? MenuSearchField
-        else { return }
-
+        initialRows = makeRows(from: snapshot)
         let bottomStart = snapshot.firstIndex(where: \.isBottomActionItem)
         let separatorStart = bottomStart
             .map { $0 > 0 && snapshot[$0 - 1].isSeparatorItem ? $0 - 1 : $0 }
-        let bottomItems = separatorStart.map { Array(snapshot[$0...]) } ?? []
+        bottomRows = separatorStart.map { makeRows(from: Array(snapshot[$0...])) } ?? []
 
-        let context = Context(
-            menu: menu,
-            searchItem: searchItem,
-            searchField: searchField,
-            snapshot: snapshot,
-            bottomItems: bottomItems
-        )
-        context.searchField.onTextChange = { [weak self, weak context] in
-            self?.handleTextChange(of: context)
+        panelController.onTextChange = { [weak self] text in
+            self?.handleTextChange(text)
         }
-        NotificationCenter.default
-            .publisher(for: NSMenu.didBeginTrackingNotification, object: menu)
-            .sink { [weak self, weak context] _ in
-                guard let self else { return }
-                MainActor.assumeIsolated {
-                    self.reset(context)
-                }
-            }
-            .store(in: &context.cancellables)
+        panelController.onOpenRows = { [weak self] rows in
+            self?.panelController.present(rows: rows)
+        }
+        panelController.show(at: point, rows: initialRows)
+    }
 
-        contexts[ObjectIdentifier(menu)] = context
+    // MARK: - Rows
+
+    @MainActor
+    private func makeRows(from items: [NSMenuItem]) -> [ClipboardPanelRow] {
+        items.compactMap { item -> ClipboardPanelRow? in
+            if item.isSeparatorItem { return .separator }
+            if item.isSectionHeader { return .sectionHeader(item.title) }
+
+            let title = item.attributedTitle?.string ?? item.title
+            if let submenu = item.submenu, item.action == nil {
+                let folderRows = makeRows(from: submenu.items)
+                return .item(
+                    title: title,
+                    isEnabled: true,
+                    onSelect: { [weak self] in
+                        self?.panelController.present(rows: folderRows)
+                    }
+                )
+            }
+            return .item(
+                title: title,
+                isEnabled: item.isEnabled,
+                onSelect: { [weak self] in self?.perform(item) }
+            )
+        }
     }
 
     // MARK: - Search
 
     @MainActor
-    private func reset(_ context: Context?) {
-        guard let context else { return }
-        context.searchTask?.cancel()
-        context.searchTask = nil
-        context.query = ""
-        context.searchField.stringValue = ""
-        replaceItems(of: context, with: context.snapshot)
-        highlightFirstSelectableItem(in: context.menu)
-    }
-
-    @MainActor
-    private func handleTextChange(of context: Context?) {
-        guard let context else { return }
-        context.searchTask?.cancel()
-        let query = context.searchField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        context.query = query
+    private func handleTextChange(_ rawQuery: String) {
+        searchTask?.cancel()
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.query = query
         if query.isEmpty {
-            replaceItems(of: context, with: context.snapshot)
+            panelController.applyRows(initialRows)
             return
         }
 
@@ -119,9 +115,9 @@ final class MenuSearchCoordinator {
         let includesThumbnailAsset = showsImagesInMenu || showsColorPreviewInMenu
         let historyRepository = pasteboardHistoryRepository
         let snippetRepository = self.snippetRepository
-        context.searchTask = Task { [weak self, weak context] in
+        searchTask = Task { [weak self] in
             try? await Task.sleep(for: Self.debounceInterval)
-            guard !Task.isCancelled, let self, let context, context.query == query else { return }
+            guard !Task.isCancelled, let self, self.query == query else { return }
             async let histories = Self.searchHistories(
                 query,
                 sortsByCreatedAt: sortsByCreatedAt,
@@ -130,8 +126,8 @@ final class MenuSearchCoordinator {
             )
             async let snippets = Self.searchSnippets(query, repository: snippetRepository)
             let results = await (histories: histories, snippets: snippets)
-            guard !Task.isCancelled, context.query == query else { return }
-            self.rebuild(context, histories: results.histories, snippets: results.snippets)
+            guard !Task.isCancelled, self.query == query else { return }
+            self.applySearchResults(results.histories, snippets: results.snippets)
         }
     }
 
@@ -158,22 +154,21 @@ final class MenuSearchCoordinator {
         repository.searchSnippets(query: query, folderID: nil, limit: maximumSnippetResults)
     }
 
-    // MARK: - Rebuilding
+    // MARK: - Search Results
 
     @MainActor
-    private func rebuild(
-        _ context: Context,
-        histories: [PasteboardHistoryDetail],
+    private func applySearchResults(
+        _ histories: [PasteboardHistoryDetail],
         snippets: [SnippetSearchResult]
     ) {
-        var items: [NSMenuItem] = [context.searchItem]
+        var items: [NSMenuItem] = []
         if histories.isEmpty && snippets.isEmpty {
             items.append(makeNoResultsItem())
         } else {
-            var listNumber = context.searchField.firstHistoryItemNumber
+            var listNumber = builder.firstItemNumber
             for (index, detail) in histories.enumerated() {
                 items.append(
-                    builder.makeClipMenuItem(detail, index: index, listNumber: listNumber, font: context.menu.font)
+                    builder.makeClipMenuItem(detail, index: index, listNumber: listNumber, font: .menuFont(ofSize: 0))
                 )
                 listNumber += 1
             }
@@ -186,30 +181,17 @@ final class MenuSearchCoordinator {
                             match.snippet,
                             folderTitle: match.folderTitle,
                             listNumber: listNumber,
-                            font: context.menu.font
+                            font: .menuFont(ofSize: 0)
                         )
                     )
                     listNumber += 1
                 }
             }
         }
-        if !context.bottomItems.isEmpty {
-            items.append(.separator())
-            items.append(contentsOf: context.bottomItems)
-        }
-        replaceItems(of: context, with: items)
-        highlightFirstSelectableItem(in: context.menu)
-    }
 
-    @MainActor
-    private func highlightFirstSelectableItem(in menu: NSMenu) {
-        let selector = NSSelectorFromString("highlightItem:")
-        guard menu.responds(to: selector) else { return }
-        let first = menu.items.first { item in
-            !item.isSeparatorItem && !item.isHidden && item.isEnabled
-                && (item.action != nil || item.submenu != nil)
-        }
-        menu.perform(selector, with: first)
+        var rows = makeRows(from: items)
+        rows.append(contentsOf: bottomRows)
+        panelController.applyRows(rows)
     }
 
     @MainActor
@@ -227,44 +209,14 @@ final class MenuSearchCoordinator {
         return item
     }
 
+    // MARK: - Actions
+
+    /// Runs after the panel restored focus to the previous frontmost app so
+    /// simulated Cmd+V pastes land in the right place.
     @MainActor
-    private func replaceItems(of context: Context, with items: [NSMenuItem]) {
-        let menu = context.menu
-        menu.removeAllItems()
-        for item in items {
-            menu.addItem(item)
-        }
-        context.searchField.focusIfNeeded()
-    }
-}
-
-// MARK: - Context
-
-private extension MenuSearchCoordinator {
-    @MainActor
-    final class Context {
-        let menu: NSMenu
-        let searchItem: NSMenuItem
-        let searchField: MenuSearchField
-        let snapshot: [NSMenuItem]
-        let bottomItems: [NSMenuItem]
-        var cancellables: Set<AnyCancellable> = []
-        var query = ""
-        var searchTask: Task<Void, Never>?
-
-        init(
-            menu: NSMenu,
-            searchItem: NSMenuItem,
-            searchField: MenuSearchField,
-            snapshot: [NSMenuItem],
-            bottomItems: [NSMenuItem]
-        ) {
-            self.menu = menu
-            self.searchItem = searchItem
-            self.searchField = searchField
-            self.snapshot = snapshot
-            self.bottomItems = bottomItems
-        }
+    private func perform(_ item: NSMenuItem) {
+        guard let action = item.action else { return }
+        NSApp.sendAction(action, to: item.target, from: item)
     }
 }
 

@@ -75,14 +75,21 @@ final class MenuManager: NSObject {
 extension MenuManager {
     @MainActor
     func popUpMenu(_ type: MenuType) {
-        popUp(preparedMenus[type])
+        if showsSearchBar {
+            menuSearchCoordinator.popUpPanel(for: preparedMenus[type])
+        } else {
+            popUp(preparedMenus[type])
+        }
     }
 
     @MainActor
     func popUpSnippetFolder(_ folderDetail: SnippetFolderDetail) {
         guard let menu = nativeBuilder.makeSnippetFolderMenu(detail: folderDetail) else { return }
-        menuSearchCoordinator.register(menu: menu)
-        popUp(menu)
+        if showsSearchBar {
+            menuSearchCoordinator.popUpPanel(for: menu)
+        } else {
+            popUp(menu)
+        }
     }
 
     @MainActor
@@ -93,6 +100,11 @@ extension MenuManager {
         } else {
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         }
+    }
+
+    @MainActor
+    @objc private func statusBarButtonClicked() {
+        popUpMenu(.main)
     }
 }
 
@@ -164,11 +176,14 @@ extension MenuManager {
             .history: history,
             .snippet: snippet
         ]
-        menuSearchCoordinator.prepareForRegistration()
-        menuSearchCoordinator.register(menu: main)
-        menuSearchCoordinator.register(menu: history)
-        menuSearchCoordinator.register(menu: snippet)
-        statusBarItem.menu = main
+        if showsSearchBar {
+            statusBarItem.menu = nil
+            statusBarItem.button?.target = self
+            statusBarItem.button?.action = #selector(statusBarButtonClicked)
+        } else {
+            statusBarItem.button?.action = nil
+            statusBarItem.menu = main
+        }
     }
 }
 
