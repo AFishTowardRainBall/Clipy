@@ -24,7 +24,7 @@ final class MenuSearchCoordinator {
     // MARK: - Properties
 
     private let builder: NSMenuBuilder
-    private lazy var panelController = ClipboardSearchPanelController()
+    private var panelController: ClipboardSearchPanelController?
     private var searchTask: Task<Void, Never>?
     private var query = ""
     private var initialRows: [ClipboardPanelRow] = []
@@ -48,6 +48,15 @@ final class MenuSearchCoordinator {
         self.builder = builder
     }
 
+    /// Lazily creates the panel controller on the main actor.
+    @MainActor
+    private func searchPanel() -> ClipboardSearchPanelController {
+        if let panelController { return panelController }
+        let controller = ClipboardSearchPanelController()
+        panelController = controller
+        return controller
+    }
+
     // MARK: - Presenting
 
     @MainActor
@@ -63,13 +72,14 @@ final class MenuSearchCoordinator {
             .map { $0 > 0 && snapshot[$0 - 1].isSeparatorItem ? $0 - 1 : $0 }
         bottomRows = separatorStart.map { makeRows(from: Array(snapshot[$0...])) } ?? []
 
-        panelController.onTextChange = { [weak self] text in
+        let panel = searchPanel()
+        panel.onTextChange = { [weak self] text in
             self?.handleTextChange(text)
         }
-        panelController.onOpenRows = { [weak self] rows in
-            self?.panelController.present(rows: rows)
+        panel.onOpenRows = { [weak self] rows in
+            self?.searchPanel().present(rows: rows)
         }
-        panelController.show(at: point, rows: initialRows)
+        panel.show(at: point, rows: initialRows)
     }
 
     // MARK: - Rows
@@ -87,7 +97,7 @@ final class MenuSearchCoordinator {
                     title: title,
                     isEnabled: true,
                     onSelect: { [weak self] in
-                        self?.panelController.present(rows: folderRows)
+                        self?.searchPanel().present(rows: folderRows)
                     }
                 )
             }
@@ -107,7 +117,7 @@ final class MenuSearchCoordinator {
         let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         self.query = query
         if query.isEmpty {
-            panelController.applyRows(initialRows)
+            searchPanel().applyRows(initialRows)
             return
         }
 
@@ -191,7 +201,7 @@ final class MenuSearchCoordinator {
 
         var rows = makeRows(from: items)
         rows.append(contentsOf: bottomRows)
-        panelController.applyRows(rows)
+        searchPanel().applyRows(rows)
     }
 
     @MainActor
