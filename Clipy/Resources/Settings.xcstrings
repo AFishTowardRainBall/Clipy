@@ -3175,60 +3175,6 @@
         }
       }
     },
-    "Show Search Bar in Shortcut Menus" : {
-      "comment" : "Whether menus opened by keyboard shortcuts include a search bar.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suchleiste in Kurzbefehlmenüs anzeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Search Bar in Shortcut Menus"
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نمایش نوار جستجو در منوهای میان‌بر"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra la barra di ricerca nei menu delle scorciatoie"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ショートカットメニューに検索バーを表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar barra de busca nos menus de atalhos"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показувати панель пошуку в меню клавіатурних скорочень"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在快捷键菜单中显示搜索栏"
-          }
-        }
-      }
-    },
     "To keep Settings accessible even if you cannot open the menu, this shortcut can be changed but cannot be removed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4234,6 +4180,53 @@
         }
       }
     },
+    "Show icons in menu items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbole in Menüeinträgen anzeigen"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نمایش آیکون‌ها در موارد منو"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra le icone nelle voci di menu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メニュー項目にアイコンを表示する"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar ícones nos itens do menu"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показувати іконки в пунктах меню"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在菜单项中显示图标"
+          }
+        }
+      }
+    },
     "Show images" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5086,59 +5079,6 @@
         }
       }
     },
-    "colorCodeParsingDescription" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vorschauen nutzen die beim Kopieren geltenden Einstellungen. Gespeicherte bleiben unverändert."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previews use the settings at copy time. Saved previews stay unchanged."
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "از تنظیمات زمان کپی استفاده می‌شود. پیش‌نمایش‌های ذخیره‌شده تغییر نمی‌کنند."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le anteprime usano le impostazioni attive al momento della copia. Quelle salvate non cambiano."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コピー時の設定で表示されます。保存済みのプレビューは変わりません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As prévias usam as configurações do momento da cópia. As prévias salvas não mudam."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Використовуються налаштування на момент копіювання. Збережені попередні перегляди не змінюються."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "预览使用复制时的设置。已保存的预览不会改变。"
-          }
-        }
-      }
-    },
     "firstItemHighlightDescription" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5288,112 +5228,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "项"
-          }
-        }
-      }
-    },
-    "parseCSSNamedColors" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CSS-Farbnamen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CSS named colors"
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نام رنگ‌های CSS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nomi dei colori CSS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CSSカラーネーム"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nomes de cores CSS"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Іменовані кольори CSS"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CSS 颜色名"
-          }
-        }
-      }
-    },
-    "parseColorCodesWithoutHash" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Farbcodes ohne führendes #"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Color codes not starting with #"
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "کدهای رنگ بدون پیشوند #"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codici colore senza # iniziale"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "#から始まらないカラーコード"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Códigos de cor sem # no início"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Коди кольорів без # на початку"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不以 # 开头的颜色代码"
           }
         }
       }

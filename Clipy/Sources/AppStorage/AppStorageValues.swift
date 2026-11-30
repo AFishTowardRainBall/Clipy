@@ -55,16 +55,16 @@ extension SharedKey where Self == AppStorageKey<Bool>.Default {
         Self[.appStorage(AppStorageKeys.addClearHistoryMenuItem.rawValue), default: true]
     }
 
+    static var showsIconsInMenu: Self {
+        Self[.appStorage(AppStorageKeys.showIconInTheMenu.rawValue), default: true]
+    }
+
     static var showsSnippetsAboveHistory: Self {
         Self[.appStorage(AppStorageKeys.showsSnippetsAboveHistory.rawValue), default: false]
     }
 
     static var highlightsFirstItemOnPopUp: Self {
         Self[.appStorage(AppStorageKeys.highlightsFirstItemOnPopUp.rawValue), default: true]
-    }
-
-    static var showsSearchBar: Self {
-        Self[.appStorage(AppStorageKeys.showsSearchBar.rawValue), default: false]
     }
 
     static var marksMenuItemsWithNumbers: Self {
@@ -95,14 +95,6 @@ extension SharedKey where Self == AppStorageKey<Bool>.Default {
         Self[.appStorage(AppStorageKeys.showColorPreviewInTheMenu.rawValue), default: true]
     }
 
-    static var parsesColorCodesWithoutHash: Self {
-        Self[.appStorage(AppStorageKeys.parsesColorCodesWithoutHash.rawValue), default: true]
-    }
-
-    static var parsesCSSNamedColors: Self {
-        Self[.appStorage(AppStorageKeys.parsesCSSNamedColors.rawValue), default: false]
-    }
-
     static var ignoresConcealedPasteboardTypes: Self {
         Self[.appStorage(AppStorageKeys.ignoreConcealedPasteboardType.rawValue), default: false]
     }
@@ -129,10 +121,6 @@ extension SharedKey where Self == AppStorageKey<Bool>.Default {
 }
 
 extension SharedKey where Self == AppStorageKey<Int>.Default {
-    static var searchSettingsViewCount: Self {
-        Self[.appStorage(AppStorageKeys.searchSettingsViewCount.rawValue), default: 0]
-    }
-
     static var maximumHistoryCount: Self {
         Self[.appStorage(AppStorageKeys.maxHistorySize.rawValue), default: 30]
     }

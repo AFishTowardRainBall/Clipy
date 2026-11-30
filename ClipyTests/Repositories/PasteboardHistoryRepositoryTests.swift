@@ -65,7 +65,7 @@ struct PasteboardHistoryRepositoryTests {
 
     @Test
     func saveAndFetchHistory() throws {
-        #expect(repository.fetchHistoryDetails(sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 10).isEmpty)
+        #expect(!repository.hasHistories())
 
         let content = try #require(PasteboardContent("Hello"))
         let id = PasteboardHistory.ID(rawValue: content.hash)
@@ -73,6 +73,7 @@ struct PasteboardHistoryRepositoryTests {
 
         repository.save(id: id, content: content, updateAt: 1)
 
+        #expect(repository.hasHistories())
         #expect(repository.fetchHistory(id: id) == history)
         #expect(repository.fetchContent(id: id) == content)
         #expect(
@@ -181,105 +182,6 @@ struct PasteboardHistoryRepositoryTests {
     }
 
     @Test
-    func searchTreatsQueriesAsLiteralSubstrings() throws {
-        let content = try #require(PasteboardContent("こんにちは世界 ÄPFEL 100%_ \"AND\""))
-        let id = PasteboardHistory.ID(rawValue: content.hash)
-        repository.save(id: id, content: content, updateAt: 1)
-        let newerContent = try #require(PasteboardContent("Unrelated"))
-        repository.save(id: PasteboardHistory.ID(rawValue: newerContent.hash), content: newerContent, updateAt: 2)
-
-        for query in ["  にちは  ", "世界", "ä", "äpfel", "%_", "\"AND\""] {
-            let matches = repository.searchHistoryDetails(
-                query: query, sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 1
-            )
-            #expect(matches.map(\.history.id) == [id], "Query: \(query)")
-        }
-
-        for query in ["", " \n ", "missing", "\\", "Ä\0PFEL"] {
-            let matches = repository.searchHistoryDetails(
-                query: query, sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 1
-            )
-            #expect(matches.isEmpty, "Query: \(query)")
-        }
-    }
-
-    @Test(arguments: [false, true])
-    func searchSortsBeforeLimitingMatches(includesThumbnailAsset: Bool) throws {
-        let first = try #require(PasteboardContent("Clipy first"))
-        let second = try #require(PasteboardContent("Clipy second"))
-        let firstID = PasteboardHistory.ID(rawValue: first.hash)
-        let secondID = PasteboardHistory.ID(rawValue: second.hash)
-        repository.save(id: firstID, content: first, updateAt: 1)
-        repository.save(id: secondID, content: second, updateAt: 2)
-        repository.save(id: firstID, content: first, updateAt: 3)
-
-        for (sortsByCreatedAt, expectedID) in [(false, firstID), (true, secondID)] {
-            let matches = repository.searchHistoryDetails(
-                query: "Clipy", sortsByCreatedAt: sortsByCreatedAt, includesThumbnailAsset: includesThumbnailAsset, limit: 1
-            )
-            #expect(matches.map(\.history.id) == [expectedID])
-        }
-    }
-
-    @Test
-    func searchMatchesOCRAndIncludesThumbnailsOnRequest() throws {
-        let content = try #require(PasteboardContent(image: NSImage.create(with: .blue, size: NSSize(width: 20, height: 20))))
-        let id = PasteboardHistory.ID(rawValue: content.hash)
-        repository.save(id: id, content: content, updateAt: 1)
-        repository.updateOCRText(id: id, ocrText: "Test screenshot with 短文")
-
-        let matches = repository.searchHistoryDetails(
-            query: "screenshot", sortsByCreatedAt: false, includesThumbnailAsset: true, limit: 1
-        )
-        #expect(matches.map(\.history.id) == [id])
-        #expect(matches.first?.thumbnailAsset?.kind == .image)
-
-        let matchesWithoutThumbnails = repository.searchHistoryDetails(
-            query: "短文", sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 1
-        )
-        #expect(matchesWithoutThumbnails.map(\.history.id) == [id])
-        #expect(matchesWithoutThumbnails.first?.thumbnailAsset == nil)
-    }
-
-    @Test
-    func searchMatchesCanonicalUnicodeAndCaseVariants() throws {
-        let content = try #require(PasteboardContent("ας 12 か\u{3099}きく"))
-        let id = PasteboardHistory.ID(rawValue: content.hash)
-        repository.save(id: id, content: content, updateAt: 1)
-        repository.updateOCRText(id: id, ocrText: "は\u{309A}ひふ")
-
-        for query in ["Σ", "σ", "ς", "σ 1", "が", "がきく", "か\u{3099}きく", "ぱ", "ぱひふ"] {
-            let matches = repository.searchHistoryDetails(
-                query: query, sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 1
-            )
-            #expect(matches.map(\.history.id) == [id], "Query: \(query)")
-        }
-        for query in ["か", "かきく", "は", "はひふ"] {
-            let matches = repository.searchHistoryDetails(
-                query: query, sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 1
-            )
-            #expect(matches.isEmpty, "Query: \(query)")
-        }
-    }
-
-    @Test
-    func searchRequiresEveryWhitespaceSeparatedTermAcrossTitleAndOCR() throws {
-        let content = try #require(PasteboardContent("GitHub account 仕事"))
-        let id = PasteboardHistory.ID(rawValue: content.hash)
-        repository.save(id: id, content: content, updateAt: 1)
-        repository.updateOCRText(id: id, ocrText: "TOKEN 42")
-        let partial = try #require(PasteboardContent("GitHub unrelated"))
-        repository.save(id: PasteboardHistory.ID(rawValue: partial.hash), content: partial, updateAt: 2)
-
-        for query in ["token github", "  GITHUB\t42\n仕事  ", "仕事　token", "gi 42", "github github token"] {
-            let results = repository.searchHistoryDetails(
-                query: query, sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 1
-            )
-            #expect(results.map(\.history.id) == [id], "Query: \(query)")
-        }
-    }
-
-    @Test
     func updateOCRTextStoresRecognizedText() throws {
         let imageContent = try #require(
             PasteboardContent(image: NSImage.create(with: .blue, size: NSSize(width: 20, height: 20)))
@@ -351,11 +253,62 @@ struct PasteboardHistoryRepositoryTests {
 
         repository.save(id: id, content: content, updateAt: 1)
         repository.save(id: id2, content: content2, updateAt: 2)
-        #expect(repository.fetchHistoryDetails(sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 10).count == 2)
+        #expect(repository.hasHistories())
 
         repository.deleteAll()
 
-        #expect(repository.fetchHistoryDetails(sortsByCreatedAt: false, includesThumbnailAsset: false, limit: 10).isEmpty)
+        #expect(!repository.hasHistories())
+    }
+
+    @Test
+    func searchHistoryDetailsMatchesShortChineseTokensOCRAndRespectsOptions() throws {
+        let chineseContent = try #require(PasteboardContent("中文剪贴板测试 2026"))
+        let englishContent = try #require(PasteboardContent("Hello Clipy Search"))
+        let imageContent = try #require(
+            PasteboardContent(image: NSImage.create(with: .blue, size: NSSize(width: 20, height: 20)))
+        )
+        let chineseID = PasteboardHistory.ID(rawValue: chineseContent.hash)
+        let englishID = PasteboardHistory.ID(rawValue: englishContent.hash)
+        let imageID = PasteboardHistory.ID(rawValue: imageContent.hash)
+
+        repository.save(id: chineseID, content: chineseContent, updateAt: 1)
+        repository.save(id: englishID, content: englishContent, updateAt: 2)
+        repository.save(id: imageID, content: imageContent, updateAt: 3)
+        repository.updateOCRText(id: imageID, ocrText: "发票编号 中文识别")
+
+        let shortChinese = repository.searchHistoryDetails(
+            query: "中文",
+            sortsByCreatedAt: false,
+            includesThumbnailAsset: true,
+            limit: 10
+        )
+        #expect(shortChinese.map(\.history.id) == [imageID, chineseID])
+        #expect(shortChinese[0].thumbnailAsset?.kind == .image)
+        #expect(shortChinese[1].thumbnailAsset == nil)
+
+        let multiToken = repository.searchHistoryDetails(
+            query: "中文 2026",
+            sortsByCreatedAt: false,
+            includesThumbnailAsset: false,
+            limit: 10
+        )
+        #expect(multiToken.map(\.history.id) == [chineseID])
+
+        let caseInsensitive = repository.searchHistoryDetails(
+            query: "clipy search",
+            sortsByCreatedAt: false,
+            includesThumbnailAsset: false,
+            limit: 10
+        )
+        #expect(caseInsensitive.map(\.history.id) == [englishID])
+
+        let limited = repository.searchHistoryDetails(
+            query: "中",
+            sortsByCreatedAt: false,
+            includesThumbnailAsset: false,
+            limit: 1
+        )
+        #expect(limited.map(\.history.id) == [imageID])
     }
 
     @Test
@@ -395,7 +348,7 @@ struct PasteboardHistoryRepositoryTests {
         #expect(repository.fetchHistory(id: id) == nil)
 
         repository.deleteOverflowingHistories(sortsByCreatedAt: true, maxHistorySize: 0)
-        #expect(repository.fetchHistoryDetails(sortsByCreatedAt: true, includesThumbnailAsset: false, limit: 10).isEmpty)
+        #expect(!repository.hasHistories())
     }
 }
 

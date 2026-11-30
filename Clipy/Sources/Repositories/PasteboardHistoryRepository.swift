@@ -17,6 +17,7 @@ import SQLiteData
 
 protocol PasteboardHistoryRepositoryProtocol {
     func observeHistories() -> AnyPublisher<[PasteboardHistory], Never>
+    func hasHistories() -> Bool
     func fetchHistoryDetails(
         sortsByCreatedAt: Bool,
         includesThumbnailAsset: Bool,
@@ -49,6 +50,17 @@ final class PasteboardHistoryRepository: PasteboardHistoryRepositoryProtocol {
 
     func observeHistories() -> AnyPublisher<[PasteboardHistory], Never> {
         _histories.publisher.eraseToAnyPublisher()
+    }
+
+    func hasHistories() -> Bool {
+        withErrorReporting {
+            try database.read { database in
+                try PasteboardHistory
+                    .select { $0.id }
+                    .limit(1)
+                    .fetchOne(database) != nil
+            }
+        } ?? false
     }
 
     func fetchHistoryDetails(
@@ -89,45 +101,66 @@ final class PasteboardHistoryRepository: PasteboardHistoryRepositoryProtocol {
         includesThumbnailAsset: Bool,
         limit: Int
     ) -> [PasteboardHistoryDetail] {
-        let terms = SQLiteDataDatabase.normalizeSearchText(query).split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !terms.isEmpty, !query.utf8.contains(0) else {
-            return []
+        guard limit > 0 else { return [] }
+
+        let tokens = query
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+            .filter { !$0.isEmpty }
+        guard !tokens.isEmpty else {
+            return fetchHistoryDetails(
+                sortsByCreatedAt: sortsByCreatedAt,
+                includesThumbnailAsset: includesThumbnailAsset,
+                limit: limit
+            )
         }
 
         return withErrorReporting {
             try database.read { database in
-                let matches = PasteboardHistorySearch.where { columns in
-                    for term in terms {
-                        if term.unicodeScalars.count >= 3 {
-                            let phrase = "\"\(term.replacingOccurrences(of: "\"", with: "\"\""))\""
-                            columns.match(phrase)
+                let allHistories = try PasteboardHistory
+                    .all
+                    .order { columns in
+                        if sortsByCreatedAt {
+                            columns.createdAt.desc()
                         } else {
-                            // Trigram MATCH requires three scalars. Search the same normalized text for shorter terms.
-                            columns.title.instr(term) > 0 || columns.ocrText.instr(term) > 0
+                            columns.updateAt.desc()
                         }
                     }
-                }
-                .join(PasteboardHistory.all) { $0.id.eq($1.id) }
-                .order { _, histories in
-                    if sortsByCreatedAt {
-                        histories.createdAt.desc()
-                    } else {
-                        histories.updateAt.desc()
+                    .fetchAll(database)
+
+                var matchedHistories = [PasteboardHistory]()
+                matchedHistories.reserveCapacity(min(limit, allHistories.count))
+                for history in allHistories {
+                    let ocrText = history.ocrText ?? ""
+                    let matchesAllTokens = tokens.allSatisfy { token in
+                        history.title.localizedCaseInsensitiveContains(token)
+                            || ocrText.localizedCaseInsensitiveContains(token)
+                    }
+                    guard matchesAllTokens else { continue }
+                    matchedHistories.append(history)
+                    if matchedHistories.count >= limit {
+                        break
                     }
                 }
-                .limit(limit)
 
-                guard includesThumbnailAsset else {
-                    return try matches
-                        .select { $1 }
-                        .fetchAll(database)
-                        .map { PasteboardHistoryDetail(history: $0, thumbnailAsset: nil) }
+                guard includesThumbnailAsset, !matchedHistories.isEmpty else {
+                    return matchedHistories.map { PasteboardHistoryDetail(history: $0, thumbnailAsset: nil) }
                 }
 
-                return try matches
-                    .leftJoin(PasteboardHistoryThumbnailAsset.all) { $1.id.eq($2.pasteboardHistoryID) }
-                    .select { PasteboardHistoryDetail.Columns(history: $1, thumbnailAsset: $2) }
+                let matchedIDs = matchedHistories.map(\.id)
+                let thumbnails = try PasteboardHistoryThumbnailAsset
+                    .where { $0.pasteboardHistoryID.in(matchedIDs) }
                     .fetchAll(database)
+                let thumbnailByID = Dictionary(
+                    uniqueKeysWithValues: thumbnails.map { ($0.pasteboardHistoryID, $0) }
+                )
+
+                return matchedHistories.map { history in
+                    PasteboardHistoryDetail(
+                        history: history,
+                        thumbnailAsset: thumbnailByID[history.id]
+                    )
+                }
             }
         } ?? []
     }

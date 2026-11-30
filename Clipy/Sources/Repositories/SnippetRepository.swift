@@ -18,8 +18,7 @@ protocol SnippetRepositoryProtocol {
     func observeFolderDetails() -> AnyPublisher<[SnippetFolderDetail], Never>
     func fetchFolderDetails() -> [SnippetFolderDetail]
     func fetchFolderDetail(id: SnippetFolder.ID) -> SnippetFolderDetail?
-
-    func searchSnippets(query: String, folderID: SnippetFolder.ID?, limit: Int) -> [SnippetSearchResult]
+    func searchSnippets(query: String, limit: Int) -> [Snippet]
 
     func insertFolder() -> SnippetFolder?
     func insertFolders(_ folders: [(title: String, snippets: [(title: String, content: String)])]) -> [SnippetFolderDetail]?
@@ -77,58 +76,39 @@ final class SnippetRepository: SnippetRepositoryProtocol {
         }
     }
 
-    func searchSnippets(query: String, folderID: SnippetFolder.ID?, limit: Int) -> [SnippetSearchResult] {
-        let terms = SQLiteDataDatabase.normalizeSearchText(query).split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !terms.isEmpty, !query.utf8.contains(0) else {
-            return []
-        }
+    func searchSnippets(query: String, limit: Int) -> [Snippet] {
+        guard limit > 0 else { return [] }
+
+        let tokens = query
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+            .filter { !$0.isEmpty }
+        guard !tokens.isEmpty else { return [] }
 
         return withErrorReporting {
             try database.read { database in
-                let matches = terms.map { term in
-                    let searchIDs = SnippetSearch.where { columns in
-                        if term.unicodeScalars.count >= 3 {
-                            let phrase = "\"\(term.replacingOccurrences(of: "\"", with: "\"\""))\""
-                            columns.match(phrase)
-                        } else {
-                            columns.title.instr(term) > 0 || columns.content.instr(term) > 0
-                        }
-                    }
-                    .select(\.id)
-                    let folderIDs = SnippetFolderSearch.where { columns in
-                        if term.unicodeScalars.count >= 3 {
-                            let phrase = "\"\(term.replacingOccurrences(of: "\"", with: "\"\""))\""
-                            columns.match(phrase)
-                        } else {
-                            columns.title.instr(term) > 0
-                        }
-                    }
-                    .select(\.id)
-                    return (searchIDs: searchIDs, folderIDs: folderIDs)
-                }
-                let directMatches = matches.reduce(Snippet.none) { snippets, match in
-                    snippets.or(Snippet.where { $0.id.in(match.searchIDs) })
-                }
-                .select(\.id)
-
-                var snippets = Snippet
-                    .where(\.isEnabled)
-                    .where { columns in
-                        for match in matches {
-                            columns.id.in(match.searchIDs) || columns.folderID.in(match.folderIDs)
-                        }
-                    }
-                if let folderID {
-                    snippets = snippets
-                        .where { $0.folderID.eq(folderID) }
-                }
-
-                return try snippets
-                    .join(SnippetFolder.where(\.isEnabled)) { $0.folderID.eq($1.id) }
-                    .order { ($0.id.in(directMatches).desc(), $1.index, $0.index) }
-                    .limit(limit)
-                    .select { SnippetSearchResult.Columns(folderTitle: $1.title, snippet: $0) }
+                let folders = try SnippetFolder.all.order(by: \.index)
                     .fetchAll(database)
+                let snippets = try Snippet.all.order(by: \.index)
+                    .fetchAll(database)
+                let details = Self.folderDetails(folders: folders, snippets: snippets)
+
+                var matched = [Snippet]()
+                matched.reserveCapacity(min(limit, snippets.count))
+                for detail in details where detail.folder.isEnabled {
+                    for snippet in detail.snippets where snippet.isEnabled {
+                        let matchesAllTokens = tokens.allSatisfy { token in
+                            snippet.title.localizedCaseInsensitiveContains(token)
+                                || snippet.content.localizedCaseInsensitiveContains(token)
+                        }
+                        guard matchesAllTokens else { continue }
+                        matched.append(snippet)
+                        if matched.count >= limit {
+                            return matched
+                        }
+                    }
+                }
+                return matched
             }
         } ?? []
     }

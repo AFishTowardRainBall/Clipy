@@ -21,11 +21,18 @@ struct SettingsScrollView<Content: View>: View {
             }
     }
 
+    @ViewBuilder
     private var scrollView: some View {
-        ScrollView {
-            content
+        if #available(macOS 13.3, *) {
+            ScrollView {
+                content
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            ScrollView {
+                content
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 }
 

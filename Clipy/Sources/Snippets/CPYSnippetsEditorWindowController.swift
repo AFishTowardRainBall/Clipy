@@ -43,7 +43,7 @@ final class CPYSnippetsEditorWindowController: NSWindowController {
             textView.isAutomaticQuoteSubstitutionEnabled = false
             textView.enabledTextCheckingTypes = 0
             textView.isRichText = false
-            textView.placeHolderText = String(localized: .pleaseFillInTheContentsOfTheSnippet)
+            textView.placeHolderText = String(localized: "Please fill in the contents of the snippet")
         }
     }
     @IBOutlet private weak var outlineView: NSOutlineView! {
@@ -77,6 +77,11 @@ final class CPYSnippetsEditorWindowController: NSWindowController {
             outlineView.selectRowIndexes(IndexSet(integer: outlineView.row(forItem: folder)), byExtendingSelection: false)
             changeItemFocus()
         }
+    }
+
+    override func showWindow(_ sender: Any?) {
+        super.showWindow(sender)
+        window?.orderFrontRegardless()
     }
 }
 
@@ -114,10 +119,10 @@ extension CPYSnippetsEditorWindowController {
         }
 
         let alert = NSAlert()
-        alert.messageText = String(localized: .deleteItem)
-        alert.informativeText = String(localized: .areYouSureWantToDeleteThisItem)
-        alert.addButton(withTitle: String(localized: .deleteItem))
-        alert.addButton(withTitle: String(localized: .cancel))
+        alert.messageText = String(localized: "Delete Item")
+        alert.informativeText = String(localized: "Are you sure want to delete this item?")
+        alert.addButton(withTitle: String(localized: "Delete Item"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         NSApp.activate(ignoringOtherApps: true)
         let result = alert.runModal()
         if result != NSApplication.ModalResponse.alertFirstButtonReturn { return }

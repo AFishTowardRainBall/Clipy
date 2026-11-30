@@ -1,3 +1,4 @@
-self-hosted-runner:
-  labels:
-    - xcode-27
+paths:
+  .github/workflows/CI.yml:
+    ignore:
+      - '^label "xcode-27" is unknown\.'

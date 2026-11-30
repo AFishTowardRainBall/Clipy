@@ -11,6 +11,7 @@
 //
 
 import AppKit
+import Dependencies
 import DependenciesTestSupport
 import Sharing
 import Testing
@@ -25,66 +26,57 @@ struct PasteboardHistoryExtensionsTests {
         .tiff,
         .deprecatedTIFF
     ])
-    func menuTitleUsesImageFallbackWhenEmpty(pasteboardType: NSPasteboard.PasteboardType) {
+    func typedTitleIncludesImagePrefix(pasteboardType: NSPasteboard.PasteboardType) {
         @Shared(.maximumMenuItemTitleLength) var maximumMenuItemTitleLength = 20
 
         let history = Self.pasteboardHistory(title: "  Screenshot\nMetadata  ", pasteboardTypes: [pasteboardType])
         let emptyTitleHistory = Self.pasteboardHistory(title: "", pasteboardTypes: [pasteboardType])
-        let whitespaceTitleHistory = Self.pasteboardHistory(title: " \t\n ", pasteboardTypes: [pasteboardType])
 
-        #expect(history.menuTitle == "Screenshot")
-        #expect(emptyTitleHistory.menuTitle == "(Image)")
-        #expect(whitespaceTitleHistory.menuTitle == "(Image)")
+        #expect(history.typedTitle == "(Image) Screenshot")
+        #expect(emptyTitleHistory.typedTitle == "(Image)")
 
         $maximumMenuItemTitleLength.withLock { $0 = 5 }
 
-        #expect(history.menuTitle == "Scree…")
-        #expect(emptyTitleHistory.menuTitle == "(Image)")
-        #expect(whitespaceTitleHistory.menuTitle == "(Image)")
+        #expect(history.typedTitle == "(Image) Sc...")
+        #expect(emptyTitleHistory.typedTitle == "(Image)")
     }
 
     @Test(arguments: [
         NSPasteboard.PasteboardType.pdf,
         .deprecatedPDF
     ])
-    func menuTitleUsesPDFFallbackWhenEmpty(pasteboardType: NSPasteboard.PasteboardType) {
+    func typedTitleIncludesPDFPrefix(pasteboardType: NSPasteboard.PasteboardType) {
         @Shared(.maximumMenuItemTitleLength) var maximumMenuItemTitleLength = 20
 
         let history = Self.pasteboardHistory(title: "Document", pasteboardTypes: [pasteboardType])
         let emptyTitleHistory = Self.pasteboardHistory(title: "", pasteboardTypes: [pasteboardType])
-        let whitespaceTitleHistory = Self.pasteboardHistory(title: " \t\n ", pasteboardTypes: [pasteboardType])
 
-        #expect(history.menuTitle == "Document")
-        #expect(emptyTitleHistory.menuTitle == "(PDF)")
-        #expect(whitespaceTitleHistory.menuTitle == "(PDF)")
+        #expect(history.typedTitle == "(PDF) Document")
+        #expect(emptyTitleHistory.typedTitle == "(PDF)")
 
         $maximumMenuItemTitleLength.withLock { $0 = 5 }
 
-        #expect(history.menuTitle == "Docum…")
-        #expect(emptyTitleHistory.menuTitle == "(PDF)")
-        #expect(whitespaceTitleHistory.menuTitle == "(PDF)")
+        #expect(history.typedTitle == "(PDF) Do...")
+        #expect(emptyTitleHistory.typedTitle == "(PDF)")
     }
 
     @Test(arguments: [
         NSPasteboard.PasteboardType.fileURL,
         .deprecatedFilenames
     ])
-    func menuTitleUsesFilesFallbackWhenEmpty(pasteboardType: NSPasteboard.PasteboardType) {
+    func typedTitleIncludesFilesPrefix(pasteboardType: NSPasteboard.PasteboardType) {
         @Shared(.maximumMenuItemTitleLength) var maximumMenuItemTitleLength = 20
 
         let history = Self.pasteboardHistory(title: "Archive", pasteboardTypes: [pasteboardType])
         let emptyTitleHistory = Self.pasteboardHistory(title: "", pasteboardTypes: [pasteboardType])
-        let whitespaceTitleHistory = Self.pasteboardHistory(title: " \t\n ", pasteboardTypes: [pasteboardType])
 
-        #expect(history.menuTitle == "Archive")
-        #expect(emptyTitleHistory.menuTitle == "(Files)")
-        #expect(whitespaceTitleHistory.menuTitle == "(Files)")
+        #expect(history.typedTitle == "(Files) Archive")
+        #expect(emptyTitleHistory.typedTitle == "(Files)")
 
         $maximumMenuItemTitleLength.withLock { $0 = 5 }
 
-        #expect(history.menuTitle == "Archi…")
-        #expect(emptyTitleHistory.menuTitle == "(Files)")
-        #expect(whitespaceTitleHistory.menuTitle == "(Files)")
+        #expect(history.typedTitle == "(Files) Ar...")
+        #expect(emptyTitleHistory.typedTitle == "(Files)")
     }
 
     @Test(arguments: [
@@ -92,28 +84,21 @@ struct PasteboardHistoryExtensionsTests {
         .deprecatedString,
         .rtf,
         .deprecatedRTF,
-        .rtfd,
-        .deprecatedRTFD,
-        .URL,
-        .deprecatedURL,
         .html
     ])
-    func menuTitleOmitsPrefix(pasteboardType: NSPasteboard.PasteboardType) {
+    func typedTitleOmitsPrefix(pasteboardType: NSPasteboard.PasteboardType) {
         @Shared(.maximumMenuItemTitleLength) var maximumMenuItemTitleLength = 20
 
         let history = Self.pasteboardHistory(title: "Plain text", pasteboardTypes: [pasteboardType])
         let emptyTitleHistory = Self.pasteboardHistory(title: "", pasteboardTypes: [pasteboardType])
-        let whitespaceTitleHistory = Self.pasteboardHistory(title: " \t\n ", pasteboardTypes: [pasteboardType])
 
-        #expect(history.menuTitle == "Plain text")
-        #expect(emptyTitleHistory.menuTitle == "")
-        #expect(whitespaceTitleHistory.menuTitle == "")
+        #expect(history.typedTitle == "Plain text")
+        #expect(emptyTitleHistory.typedTitle == "")
 
         $maximumMenuItemTitleLength.withLock { $0 = 5 }
 
-        #expect(history.menuTitle == "Plain…")
-        #expect(emptyTitleHistory.menuTitle == "")
-        #expect(whitespaceTitleHistory.menuTitle == "")
+        #expect(history.typedTitle == "Pl...")
+        #expect(emptyTitleHistory.typedTitle == "")
     }
 
     @Test

@@ -2,7 +2,6 @@
   "sourceLanguage" : "en",
   "strings" : {
     "Allow Clipy in System Settings > Privacy & Security > Accessibility." : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -55,7 +54,6 @@
       }
     },
     "Are you sure want to delete this item?" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -102,7 +100,6 @@
       }
     },
     "Are you sure you want to clear your clipboard history?" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -149,7 +146,6 @@
       }
     },
     "Cancel" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -196,7 +192,6 @@
       }
     },
     "Clear History" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -242,56 +237,7 @@
         }
       }
     },
-    "Clear Search" : {
-      "comment" : "Accessibility label for the button that clears the search text.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suche löschen"
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "پاک کردن جستجو"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancella ricerca"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検索をクリア"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Limpar busca"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Очистити пошук"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除搜索"
-          }
-        }
-      }
-    },
     "Delete Item" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -338,7 +284,6 @@
       }
     },
     "Don't Launch" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -385,7 +330,6 @@
       }
     },
     "Edit Snippets" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -438,7 +382,6 @@
       }
     },
     "History" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -485,7 +428,6 @@
       }
     },
     "Launch Clipy on system startup?" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -532,7 +474,6 @@
       }
     },
     "Launch on system startup" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -578,56 +519,59 @@
         }
       }
     },
-    "No Search Results" : {
-      "comment" : "Message shown when a clipboard menu search finds no matching items.",
-      "extractionState" : "manual",
+    "No results" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Suchergebnisse"
+            "value" : "Keine Ergebnisse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No results"
           }
         },
         "fa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هیچ نتیجه‌ای برای جستجو یافت نشد"
+            "value" : "نتیجه‌ای یافت نشد"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun risultato di ricerca"
+            "value" : "Nessun risultato"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "検索結果がありません"
+            "value" : "一致する項目がありません"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum resultado de pesquisa"
+            "value" : "Nenhum resultado"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Немає результатів пошуку"
+            "value" : "Нічого не знайдено"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无搜索结果"
+            "value" : "无匹配结果"
           }
         }
       }
     },
     "Open System Settings" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -680,7 +624,6 @@
       }
     },
     "Please allow Accessibility" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -733,7 +676,6 @@
       }
     },
     "Please fill in the contents of the snippet" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -780,7 +722,6 @@
       }
     },
     "Quit Clipy" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -827,13 +768,17 @@
       }
     },
     "Search" : {
-      "comment" : "Placeholder and accessibility label for the clipboard menu search field.",
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
           }
         },
         "fa" : {
@@ -875,7 +820,6 @@
       }
     },
     "Settings…" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -928,7 +872,6 @@
       }
     },
     "Snippet" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -975,7 +918,6 @@
       }
     },
     "You can change this later in Settings." : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {

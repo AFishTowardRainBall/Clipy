@@ -28,10 +28,6 @@ final class PasteService {
 
     @Dependency(\.clipService)
     private var clipService
-    @Dependency(\.pasteboardHistoryRepository)
-    private var pasteboardHistoryRepository
-    @Dependency(\.snippetRepository)
-    private var snippetRepository
 
     @Shared(.pastesPlainTextWithModifier)
     private var pastesPlainTextWithModifier
@@ -49,19 +45,32 @@ final class PasteService {
     private var pastesAutomatically
 
     // MARK: - Modifiers
-    private func isPressedModifier(_ setting: Int, in flags: NSEvent.ModifierFlags) -> Bool {
-        switch setting {
-        case 0:
-            flags.contains(.command)
-        case 1:
-            flags.contains(.shift)
-        case 2:
-            flags.contains(.control)
-        case 3:
-            flags.contains(.option)
-        default:
-            false
+    private func isPastePlainText(in flags: NSEvent.ModifierFlags) -> Bool {
+        guard pastesPlainTextWithModifier else { return false }
+        return isPressedModifier(plainTextPasteModifier, in: flags)
+    }
+
+    private func isDeleteHistory(in flags: NSEvent.ModifierFlags) -> Bool {
+        guard deletesHistoryWithModifier else { return false }
+        return isPressedModifier(historyDeletionModifier, in: flags)
+    }
+
+    private func isPasteAndDeleteHistory(in flags: NSEvent.ModifierFlags) -> Bool {
+        guard pastesAndDeletesHistoryWithModifier else { return false }
+        return isPressedModifier(pasteAndDeleteHistoryModifier, in: flags)
+    }
+
+    private func isPressedModifier(_ flag: Int, in flags: NSEvent.ModifierFlags) -> Bool {
+        if flag == 0 && flags.contains(.command) {
+            return true
+        } else if flag == 1 && flags.contains(.shift) {
+            return true
+        } else if flag == 2 && flags.contains(.control) {
+            return true
+        } else if flag == 3 && flags.contains(.option) {
+            return true
         }
+        return false
     }
 }
 
@@ -69,18 +78,15 @@ final class PasteService {
 extension PasteService {
     func paste(
         id: PasteboardHistory.ID,
+        content: PasteboardContent,
         modifierFlags: NSEvent.ModifierFlags = NSEvent.modifierFlags
     ) {
-        guard let content = pasteboardHistoryRepository.fetchContent(id: id) else {
-            NSSound.beep()
-            return
-        }
         // Handling modifier actions
-        let isPastePlainText = pastesPlainTextWithModifier && isPressedModifier(plainTextPasteModifier, in: modifierFlags)
-        let isPasteAndDeleteHistory = pastesAndDeletesHistoryWithModifier && isPressedModifier(pasteAndDeleteHistoryModifier, in: modifierFlags)
-        let isDeleteHistory = deletesHistoryWithModifier && isPressedModifier(historyDeletionModifier, in: modifierFlags)
+        let isPastePlainText = isPastePlainText(in: modifierFlags)
+        let isPasteAndDeleteHistory = isPasteAndDeleteHistory(in: modifierFlags)
+        let isDeleteHistory = isDeleteHistory(in: modifierFlags)
         guard isPastePlainText || isPasteAndDeleteHistory || isDeleteHistory else {
-            copyToPasteboard(with: content)
+            copyToPasteboard(with: content, asPlainText: false)
             paste()
             return
         }
@@ -94,7 +100,7 @@ extension PasteService {
             copyToPasteboard(with: content.stringValue ?? "")
             paste()
         } else if isPasteAndDeleteHistory {
-            copyToPasteboard(with: content)
+            copyToPasteboard(with: content, asPlainText: false)
             paste()
         }
         // Delete clip
@@ -103,16 +109,7 @@ extension PasteService {
         }
     }
 
-    func paste(id: Snippet.ID) {
-        guard let snippet = snippetRepository.fetchSnippet(id: id), snippet.isEnabled else {
-            NSSound.beep()
-            return
-        }
-        copyToPasteboard(with: snippet.content)
-        paste()
-    }
-
-    private func copyToPasteboard(with string: String) {
+    func copyToPasteboard(with string: String) {
         lock.lock(); defer { lock.unlock() }
 
         let pasteboard = NSPasteboard.general
@@ -120,8 +117,13 @@ extension PasteService {
         pasteboard.setString(string, forType: .string)
     }
 
-    private func copyToPasteboard(with content: PasteboardContent) {
+    private func copyToPasteboard(with content: PasteboardContent, asPlainText: Bool) {
         lock.lock(); defer { lock.unlock() }
+
+        if asPlainText {
+            copyToPasteboard(with: content.stringValue ?? "")
+            return
+        }
 
         let pasteboard = NSPasteboard.general
         content.writeObjects(to: pasteboard)

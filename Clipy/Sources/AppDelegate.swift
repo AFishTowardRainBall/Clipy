@@ -19,7 +19,7 @@ import ServiceManagement
 import Settings
 import Sharing
 
-class AppDelegate: NSObject {
+class AppDelegate: NSObject, NSMenuItemValidation {
 
     // MARK: - Properties
     private let screenshotObserver = ScreenShotObserver()
@@ -30,15 +30,6 @@ class AppDelegate: NSObject {
             animated: false
         )
         controller.window?.delegate = self
-        if #available(macOS 26.0, *) {
-            Shared(.searchSettingsViewCount).changes(includingInitialValue: true)
-                .receive(on: mainQueue)
-                .sink { [weak controller] viewCount in
-                    let item = controller?.window?.toolbar?.items.first { $0.itemIdentifier.rawValue == SettingsPane.menu.rawValue }
-                    item?.badge = viewCount == 0 ? .indicator : nil
-                }
-                .store(in: &cancellables)
-        }
         return controller
     }()
 
@@ -46,6 +37,10 @@ class AppDelegate: NSObject {
     var context
     @Dependency(\.mainQueue)
     private var mainQueue
+    @Dependency(\.pasteboardHistoryRepository)
+    private var pasteboardHistoryRepository
+    @Dependency(\.snippetRepository)
+    private var snippetRepository
     @Dependency(\.firebase)
     private var firebase
     @Dependency(\.clipService)
@@ -68,20 +63,24 @@ class AppDelegate: NSObject {
     @Shared(.observesScreenshots)
     private var observesScreenshots
 
-    fileprivate enum URLSchemeDestination: String {
-        case settings
-        case snippetEditor
-
-        static let scheme = "clipy"
+    // MARK: - NSMenuItem Validation
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(AppDelegate.clearAllHistory) {
+            return pasteboardHistoryRepository.hasHistories()
+        }
+        return true
     }
 
     // MARK: - Menu Actions
     @MainActor @objc func showSettingsWindow() {
-        openWindow(.settings)
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindowController.show()
+        settingsWindowController.window?.orderFrontRegardless()
     }
 
-    @MainActor @objc func showSnippetEditorWindow() {
-        openWindow(.snippetEditor)
+    @objc func showSnippetEditorWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        CPYSnippetsEditorWindowController.sharedController.showWindow(self)
     }
 
     @objc func terminate() {
@@ -93,19 +92,21 @@ class AppDelegate: NSObject {
     }
 
     @objc func selectClipMenuItem(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? PasteboardHistory.ID else {
+        guard let id = sender.representedObject as? PasteboardHistory.ID, let content = pasteboardHistoryRepository.fetchContent(id: id) else {
             NSSound.beep()
             return
         }
-        pasteService.paste(id: id)
+
+        pasteService.paste(id: id, content: content)
     }
 
     @objc func selectSnippetMenuItem(_ sender: AnyObject) {
-        guard let id = sender.representedObject as? Snippet.ID else {
+        guard let id = sender.representedObject as? Snippet.ID, let snippet = snippetRepository.fetchSnippet(id: id) else {
             NSSound.beep()
             return
         }
-        pasteService.paste(id: id)
+        pasteService.copyToPasteboard(with: snippet.content)
+        pasteService.paste()
     }
 
     func terminateApplication() {
@@ -115,10 +116,10 @@ class AppDelegate: NSObject {
     // MARK: - Login Item Methods
     private func promptToAddLoginItems() {
         let alert = NSAlert()
-        alert.messageText = String(localized: .launchClipyOnSystemStartup)
-        alert.informativeText = String(localized: .youCanChangeThisLaterInSettings)
-        alert.addButton(withTitle: String(localized: .launchOnSystemStartup))
-        alert.addButton(withTitle: String(localized: .dontLaunch))
+        alert.messageText = String(localized: "Launch Clipy on system startup?")
+        alert.informativeText = String(localized: "You can change this later in Settings.")
+        alert.addButton(withTitle: String(localized: "Launch on system startup"))
+        alert.addButton(withTitle: String(localized: "Don't Launch"))
         alert.showsSuppressionButton = true
         NSApp.activate(ignoringOtherApps: true)
 
@@ -143,11 +144,6 @@ extension AppDelegate: NSWindowDelegate {
 
 // MARK: - NSApplication Delegate
 extension AppDelegate: NSApplicationDelegate {
-    @MainActor func application(_ application: NSApplication, open urls: [URL]) {
-        guard let url = urls.first(where: { $0.scheme?.lowercased() == URLSchemeDestination.scheme }) else { return }
-        guard let destination = URLSchemeDestination(rawValue: url.host() ?? "") else { return }
-        open(destination)
-    }
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
         guard !isTesting else { return }
@@ -220,36 +216,13 @@ private extension AppDelegate {
             }
             .store(in: &cancellables)
         $observesScreenshots.changes(includingInitialValue: true)
-            .first(where: { $0 })
+            .filter { $0 }
+            .first()
             .receive(on: mainQueue)
             .sink { [weak self] _ in
                 self?.screenshotObserver.start()
             }
             .store(in: &cancellables)
-    }
-}
-
-// MARK: - Windows
-private extension AppDelegate {
-    /// Opens the window through a URL scheme because forcing window activation
-    /// in a status bar application can be unreliable.
-    ///
-    /// ref: https://stackoverflow.com/questions/79710850/macos-cocoa-app-doesnt-become-active-focussed-despite-using-nsapp-activate#comment140612492_79710850
-    @MainActor private func openWindow(_ destination: URLSchemeDestination) {
-        guard let url = URL(string: "\(URLSchemeDestination.scheme)://\(destination.rawValue)") else { return }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        configuration.allowsRunningApplicationSubstitution = false
-        NSWorkspace.shared.open([url], withApplicationAt: Bundle.main.bundleURL, configuration: configuration)
-    }
-
-    @MainActor func open(_ destination: URLSchemeDestination) {
-        switch destination {
-        case .settings:
-            settingsWindowController.show()
-        case .snippetEditor:
-            CPYSnippetsEditorWindowController.sharedController.showWindow(self)
-        }
     }
 }
 

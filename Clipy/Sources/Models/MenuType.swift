@@ -12,7 +12,7 @@
 
 import Foundation
 
-enum MenuType: String, Sendable {
+enum MenuType: String {
     case main = "ClipMenu"
     case history = "HistoryMenu"
     case snippet = "SnippetMenu"

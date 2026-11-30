@@ -11,9 +11,9 @@
 //
 
 import Cocoa
-import ColorCodes
 import CryptoKit
 import Sharing
+import SwiftHEXColors
 
 struct PasteboardContent: Equatable {
     struct Asset: Equatable {
@@ -37,57 +37,19 @@ struct PasteboardContent: Equatable {
         return stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     var stringValue: String? {
-        guard
-            let data = data(for: .string) ?? data(for: .deprecatedString) ??
-                // Links copied from share sheets may only provide URL data,
-                // so read it as text when no string representation is available.
-                data(for: .URL) ?? data(for: .deprecatedURL)
-        else {
-            return nil
-        }
+        guard let data = data(for: .string) ?? data(for: .deprecatedString) else { return nil }
         return String(data: data, encoding: .utf8)
     }
     var colorCodeImage: NSImage? {
-        @Shared(.parsesColorCodesWithoutHash) var parsesColorCodesWithoutHash
-        @Shared(.parsesCSSNamedColors) var parsesCSSNamedColors
-
-        guard let code = stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
-        guard code.count <= 128 else { return nil }
-        var options: ColorCode.ParseOptions = []
-        if parsesColorCodesWithoutHash { options.insert(.bareHex) }
-        if parsesCSSNamedColors { options.insert(.cssNamedColors) }
-        guard let colorCode = ColorCode(code, options: options) else { return nil }
-        return NSImage(size: NSSize(width: 20, height: 20), flipped: false) { bounds in
-            let circle = NSBezierPath(ovalIn: bounds.insetBy(dx: 0.5, dy: 0.5))
-            circle.addClip()
-            colorCode.color.drawSwatch(in: bounds)
-            NSColor.black.withAlphaComponent(0.15).setStroke()
-            circle.lineWidth = 1
-            circle.stroke()
-            return true
-        }
+        guard let stringValue, let color = NSColor(hexString: stringValue) else { return nil }
+        return NSImage.create(with: color, size: NSSize(width: 20, height: 20))
     }
     var thumbnailImage: NSImage? {
         @Shared(.thumbnailWidth) var thumbnailWidth
         @Shared(.thumbnailHeight) var thumbnailHeight
 
-        guard let imageData,
-              let image = NSImage(data: imageData)?.resizeImage(CGFloat(thumbnailWidth), CGFloat(thumbnailHeight)) else {
-            return nil
-        }
-        return NSImage(size: image.size, flipped: false) { bounds in
-            NSBezierPath(roundedRect: bounds, xRadius: 2, yRadius: 2).addClip()
-            image.draw(in: bounds)
-            let border = NSBezierPath(
-                roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
-                xRadius: 1.5,
-                yRadius: 1.5
-            )
-            NSColor.black.withAlphaComponent(0.15).setStroke()
-            border.lineWidth = 1
-            border.stroke()
-            return true
-        }
+        guard let imageData else { return nil }
+        return NSImage(data: imageData)?.resizeImage(CGFloat(thumbnailWidth), CGFloat(thumbnailHeight))
     }
     var imageData: Data? {
         if let imageFileURL {

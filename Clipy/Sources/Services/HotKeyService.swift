@@ -41,8 +41,6 @@ final class HotKeyService: NSObject {
     private var clearHistoryKeyCombo
     @Shared(.folderKeyCombos)
     private var folderKeyCombos
-    @Shared(.showsSearchBar)
-    private var showsSearchBar
 }
 
 // MARK: - Setup
@@ -78,10 +76,8 @@ extension HotKeyService {
         // Register new hotkey
         guard let keyCombo = keyCombo else { return }
         let hotKey = HotKey(identifier: type.rawValue, keyCombo: keyCombo) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.menuManager.popUpMenu(type)
-                self?.firebase.logEvent(event: .popUpMenu(type, withSearch: self?.showsSearchBar ?? false))
-            }
+            self?.menuManager.popUpMenu(type)
+            self?.firebase.logEvent(event: .popUpMenu(type))
         }
         hotKey.register()
     }
@@ -105,7 +101,8 @@ extension HotKeyService {
         // Register new hotkey
         guard let keyCombo = keyCombo else { return }
         let hotkey = HotKey(identifier: "EditSnippets", keyCombo: keyCombo) { _ in
-            NSApp.sendAction(#selector(AppDelegate.showSnippetEditorWindow), to: NSApp.delegate, from: nil)
+            NSApp.activate(ignoringOtherApps: true)
+            CPYSnippetsEditorWindowController.sharedController.showWindow(nil)
         }
         hotkey.register()
     }
@@ -140,10 +137,8 @@ extension HotKeyService {
                 return
             }
             guard folderDetail.folder.isEnabled else { return }
-            MainActor.assumeIsolated {
-                self.menuManager.popUpSnippetFolder(folderDetail)
-                self.firebase.logEvent(event: .popUpSnippetFolderMenu(withSearch: self.showsSearchBar))
-            }
+            menuManager.popUpSnippetFolder(folderDetail)
+            firebase.logEvent(event: .popUpSnippetFolderMenu)
         }
         hotKey.register()
         // Save key combos

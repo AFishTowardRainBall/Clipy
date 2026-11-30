@@ -29,9 +29,9 @@ struct AppStorageValuesTests {
         @Shared(.clearsHistoryOnQuit) var clearsHistoryOnQuit
         @Shared(.clearsHistoryPeriodically) var clearsHistoryPeriodically
         @Shared(.showsClearHistoryMenuItem) var showsClearHistoryMenuItem
+        @Shared(.showsIconsInMenu) var showsIconsInMenu
         @Shared(.showsSnippetsAboveHistory) var showsSnippetsAboveHistory
         @Shared(.highlightsFirstItemOnPopUp) var highlightsFirstItemOnPopUp
-        @Shared(.showsSearchBar) var showsSearchBar
         @Shared(.marksMenuItemsWithNumbers) var marksMenuItemsWithNumbers
         @Shared(.showsToolTipsOnMenuItems) var showsToolTipsOnMenuItems
         @Shared(.showsImagesInMenu) var showsImagesInMenu
@@ -39,8 +39,6 @@ struct AppStorageValuesTests {
         @Shared(.overwritesDuplicateHistory) var overwritesDuplicateHistory
         @Shared(.allowsDuplicateHistory) var allowsDuplicateHistory
         @Shared(.showsColorPreviewInMenu) var showsColorPreviewInMenu
-        @Shared(.parsesColorCodesWithoutHash) var parsesColorCodesWithoutHash
-        @Shared(.parsesCSSNamedColors) var parsesCSSNamedColors
         @Shared(.ignoresConcealedPasteboardTypes) var ignoresConcealedPasteboardTypes
         @Shared(.ignoresUniversalClipboard) var ignoresUniversalClipboard
         @Shared(.pastesPlainTextWithModifier) var pastesPlainTextWithModifier
@@ -58,9 +56,9 @@ struct AppStorageValuesTests {
         #expect(!clearsHistoryOnQuit)
         #expect(!clearsHistoryPeriodically)
         #expect(showsClearHistoryMenuItem)
+        #expect(showsIconsInMenu)
         #expect(!showsSnippetsAboveHistory)
         #expect(highlightsFirstItemOnPopUp)
-        #expect(!showsSearchBar)
         #expect(marksMenuItemsWithNumbers)
         #expect(showsToolTipsOnMenuItems)
         #expect(showsImagesInMenu)
@@ -68,8 +66,6 @@ struct AppStorageValuesTests {
         #expect(overwritesDuplicateHistory)
         #expect(allowsDuplicateHistory)
         #expect(showsColorPreviewInMenu)
-        #expect(parsesColorCodesWithoutHash)
-        #expect(!parsesCSSNamedColors)
         #expect(!ignoresConcealedPasteboardTypes)
         #expect(!ignoresUniversalClipboard)
         #expect(pastesPlainTextWithModifier)
@@ -86,7 +82,6 @@ struct AppStorageValuesTests {
 
     @Test
     func loadDefaultIntegerSettings() {
-        @Shared(.searchSettingsViewCount) var searchSettingsViewCount
         @Shared(.maximumHistoryCount) var maximumHistoryCount
         @Shared(.statusItemDisplayMode) var statusItemDisplayMode
         @Shared(.menuIconSize) var menuIconSize
@@ -100,7 +95,6 @@ struct AppStorageValuesTests {
         @Shared(.historyDeletionModifier) var historyDeletionModifier
         @Shared(.pasteAndDeleteHistoryModifier) var pasteAndDeleteHistoryModifier
 
-        #expect(searchSettingsViewCount == 0)
         #expect(maximumHistoryCount == 30)
         #expect(statusItemDisplayMode == 1)
         #expect(menuIconSize == 16)

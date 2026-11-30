@@ -68,6 +68,12 @@ struct PasteboardHistorySearch: FTS5, Equatable {
     let ocrText: String
 }
 
+@Selection
+struct PasteboardHistorySearchResult: Equatable {
+    let history: PasteboardHistory?
+    let thumbnailAsset: PasteboardHistoryThumbnailAsset?
+}
+
 @Table
 struct SnippetFolder: Identifiable, Equatable {
     typealias ID = Tagged<Self, UUID>
@@ -77,12 +83,6 @@ struct SnippetFolder: Identifiable, Equatable {
     let title: String
     let index: Int
     let isEnabled: Bool
-}
-
-@Table
-struct SnippetFolderSearch: FTS5, Equatable {
-    let id: SnippetFolder.ID
-    let title: String
 }
 
 @Table
@@ -106,9 +106,8 @@ struct SnippetSearch: FTS5, Equatable {
 }
 
 @Selection
-struct SnippetSearchResult {
-    let folderTitle: String
-    let snippet: Snippet
+struct SnippetSearchResult: Equatable {
+    let snippet: Snippet?
 }
 
 extension NSPasteboard.PasteboardType: @retroactive SQLiteType {}
