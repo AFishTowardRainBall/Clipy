@@ -52,9 +52,11 @@ enum ClipboardMenuScope: Equatable {
 
 struct ClipboardPanelConfiguration {
     var panelWidth: CGFloat
-    var maxPanelHeight: CGFloat
+    /// Nil auto-fits the active screen's visible height (matching native NSMenu without premature clipping).
+    var maxPanelHeight: CGFloat?
     var submenuWidth: CGFloat
-    var maxSubmenuHeight: CGFloat
+    /// Nil auto-fits the active screen's visible height.
+    var maxSubmenuHeight: CGFloat?
     var debounceInterval: TimeInterval
     var allowBareDigitQuickPaste: Bool
     var allowCommandDigitQuickPaste: Bool
@@ -65,9 +67,9 @@ struct ClipboardPanelConfiguration {
 
     init(
         panelWidth: CGFloat = 320,
-        maxPanelHeight: CGFloat = 460,
+        maxPanelHeight: CGFloat? = nil,
         submenuWidth: CGFloat = 280,
-        maxSubmenuHeight: CGFloat = 400,
+        maxSubmenuHeight: CGFloat? = nil,
         debounceInterval: TimeInterval = 0.15,
         allowBareDigitQuickPaste: Bool = true,
         allowCommandDigitQuickPaste: Bool = true,

@@ -47,24 +47,30 @@ extension ClipboardSearchPanelController {
 
         displayedRows = rows.isEmpty ? [.sectionHeader(config.emptyResultText)] : rows
         tableView.reloadData()
+        updatePanelHeightAnchoredToTop()
+        if !displayedRows.isEmpty {
+            tableView.scrollRowToVisible(0)
+        }
         if shouldHighlightFirst {
             highlightFirstSelectableRow()
         } else {
             tableView.deselectAll(nil)
         }
-        updatePanelHeightAnchoredToTop()
     }
 
-    func desiredPanelHeight(for rows: [ClipboardPanelRow]) -> CGFloat {
-        let chromeHeight: CGFloat = 54
+    func desiredPanelHeight(for rows: [ClipboardPanelRow], on screen: NSScreen?) -> CGFloat {
+        let chromeHeight: CGFloat = 47 // 8 top + 24 search + 6 gap + 1 divider + 3 gap + 5 bottom
         let rowsHeight = ClipboardRowRenderer.totalContentHeight(for: rows)
-        return min(max(rowsHeight + chromeHeight, 88), config.maxPanelHeight)
+        let visibleHeight = (screen ?? NSScreen.main)?.visibleFrame.height ?? 900
+        let screenLimit = max(200, visibleHeight - 16)
+        let effectiveMax = config.maxPanelHeight.map { min($0, screenLimit) } ?? screenLimit
+        return min(max(rowsHeight + chromeHeight, 76), effectiveMax)
     }
 
     func updatePanelHeightAnchoredToTop() {
         guard let panel = window else { return }
 
-        let targetHeight = desiredPanelHeight(for: displayedRows)
+        let targetHeight = desiredPanelHeight(for: displayedRows, on: panel.screen)
         var frame = panel.frame
         let delta = targetHeight - frame.height
         guard abs(delta) > 0.5 else { return }
@@ -98,7 +104,11 @@ extension ClipboardSearchPanelController {
             originX = visible.minX + 8
         }
         if originY < visible.minY + 8 {
-            originY = min(point.y, visible.maxY - height - 8)
+            if point.y + height <= visible.maxY - 8 {
+                originY = point.y
+            } else {
+                originY = visible.minY + 8
+            }
         }
         if originY + height > visible.maxY - 8 {
             originY = visible.maxY - height - 8
@@ -110,7 +120,6 @@ extension ClipboardSearchPanelController {
     func highlightFirstSelectableRow() {
         if let firstIndex = displayedRows.firstIndex(where: \.isSelectable) {
             tableView.selectRowIndexes(IndexSet(integer: firstIndex), byExtendingSelection: false)
-            tableView.scrollRowToVisible(firstIndex)
         } else {
             tableView.deselectAll(nil)
         }
@@ -135,11 +144,17 @@ extension ClipboardSearchPanelController {
     }
 
     func handleMainTableHover(row: Int) {
-        guard row >= 0, row < displayedRows.count, displayedRows[row].isSelectable else { return }
-        tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-
         submenuOpenWorkItem?.cancel()
         submenuCloseWorkItem?.cancel()
+
+        guard row >= 0, row < displayedRows.count, displayedRows[row].isSelectable else {
+            if !submenuPanel.isVisible {
+                tableView.deselectAll(nil)
+            }
+            return
+        }
+
+        tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
 
         if case let .folder(_, _, _, children) = displayedRows[row] {
             if submenuPanel.isVisible && submenuPanel.parentRowIndex == row {
@@ -207,7 +222,16 @@ extension ClipboardSearchPanelController {
                 guard let self, let panel = self.window, event.window === panel else {
                     return event
                 }
-                return self.handlePanelKeyEvent(event) ? nil : event
+                if self.handlePanelKeyEvent(event) {
+                    return nil
+                }
+                // Catch IME commits that unmark text without re-firing controlTextDidChange (e.g. Enter committing raw ASCII).
+                DispatchQueue.main.async { [weak self] in
+                    MainActor.assumeIsolated {
+                        self?.syncSearchWithFieldIfCommitted()
+                    }
+                }
+                return event
             }
         }
     }
@@ -222,7 +246,23 @@ extension ClipboardSearchPanelController {
 
 // MARK: - Key Monitor Helpers
 private extension ClipboardSearchPanelController {
+    func syncSearchWithFieldIfCommitted() {
+        guard isVisible, !isDismissing else { return }
+        if let editor = searchField.currentEditor() as? NSTextView, editor.hasMarkedText() {
+            return
+        }
+        let trimmed = searchField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed != lastSubmittedQuery {
+            scheduleSearch(for: searchField.stringValue)
+        }
+    }
+
     func handlePanelKeyEvent(_ event: NSEvent) -> Bool {
+        // Safety net: guarantee searchField is focused before any keystroke is processed.
+        if searchField.currentEditor() == nil {
+            focusSearchField()
+        }
+
         let mods = event.modifierFlags
             .intersection(.deviceIndependentFlagsMask)
             .subtracting([.capsLock, .numericPad])
@@ -322,6 +362,11 @@ private extension ClipboardSearchPanelController {
 
 // MARK: - NSWindowDelegate
 extension ClipboardSearchPanelController: NSWindowDelegate {
+    func windowDidBecomeKey(_ notification: Notification) {
+        guard !isDismissing else { return }
+        focusSearchField()
+    }
+
     func windowDidResignKey(_ notification: Notification) {
         dismiss(restoreFocus: false)
     }
@@ -407,6 +452,10 @@ extension ClipboardSearchPanelController: NSSearchFieldDelegate {
 extension ClipboardSearchPanelController: NSTableViewDataSource, NSTableViewDelegate {
     func numberOfRows(in tableView: NSTableView) -> Int {
         displayedRows.count
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        MenuHighlightRowView()
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {

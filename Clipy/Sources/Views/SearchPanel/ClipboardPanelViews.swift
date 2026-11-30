@@ -34,6 +34,28 @@ final class ClipboardSearchPanel: NSPanel {
     }
 }
 
+// MARK: - Native Menu-Style Highlight Row View
+/// Forces emphasized macOS menu pill selection (system accent fill + white foreground)
+/// even while NSSearchField holds first responder or inside a non-key submenu panel.
+final class MenuHighlightRowView: NSTableRowView {
+    override var isEmphasized: Bool {
+        get { true }
+        set {}
+    }
+
+    override var interiorBackgroundStyle: NSView.BackgroundStyle {
+        isSelected ? .emphasized : .normal
+    }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        guard selectionHighlightStyle != .none else { return }
+        let selectionRect = bounds.insetBy(dx: 5, dy: 0.5)
+        let path = NSBezierPath(roundedRect: selectionRect, xRadius: 5, yRadius: 5)
+        NSColor.controlAccentColor.setFill()
+        path.fill()
+    }
+}
+
 // MARK: - Hoverable TableView (Preserves SearchField First Responder)
 final class HoverableTableView: NSTableView {
     var onHoverRow: ((Int) -> Void)?
@@ -81,9 +103,7 @@ final class HoverableTableView: NSTableView {
         let hovered = row(at: point)
         guard hovered != lastHoveredRow else { return }
         lastHoveredRow = hovered
-        if hovered >= 0 {
-            onHoverRow?(hovered)
-        }
+        onHoverRow?(hovered)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -101,6 +121,12 @@ final class HoverableTableView: NSTableView {
 
 // MARK: - Menu Row Cell
 final class MenuRowCellView: NSTableCellView {
+    private enum RowKind {
+        case sectionHeader
+        case item(isEnabled: Bool)
+        case folder
+    }
+
     private static let maxPreviewWidth: CGFloat = 120
     private static let maxPreviewHeight: CGFloat = 64
 
@@ -114,6 +140,16 @@ final class MenuRowCellView: NSTableCellView {
     private var iconHeightConstraint: NSLayoutConstraint!
     private var titleLeadingConstraint: NSLayoutConstraint!
 
+    private var rowKind: RowKind = .item(isEnabled: true)
+    private var rawAttributedTitle = NSAttributedString()
+    private var isTemplateIcon: Bool = false
+
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            updateColorsForCurrentStyle()
+        }
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setupViews()
@@ -125,17 +161,17 @@ final class MenuRowCellView: NSTableCellView {
     }
 
     func configureAsSectionHeader(title: String) {
+        rowKind = .sectionHeader
         setIcon(nil)
-        titleLabel.attributedStringValue = NSAttributedString(
+        rawAttributedTitle = NSAttributedString(
             string: title,
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-                .foregroundColor: NSColor.secondaryLabelColor
-            ]
+            attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold)]
         )
+        accessoryLabel.stringValue = ""
         accessoryLabel.isHidden = true
         chevronImageView.isHidden = true
         toolTip = nil
+        updateColorsForCurrentStyle()
     }
 
     func configureAsItem(
@@ -145,14 +181,11 @@ final class MenuRowCellView: NSTableCellView {
         keyEquivalentDisplay: String?,
         isEnabled: Bool
     ) {
+        rowKind = .item(isEnabled: isEnabled)
         setIcon(icon)
-        titleLabel.attributedStringValue = styledAttributedTitle(
-            attributedTitle,
-            color: isEnabled ? .labelColor : .tertiaryLabelColor
-        )
+        rawAttributedTitle = attributedTitle
         if let display = keyEquivalentDisplay, !display.isEmpty {
             accessoryLabel.stringValue = display
-            accessoryLabel.textColor = isEnabled ? .secondaryLabelColor : .tertiaryLabelColor
             accessoryLabel.isHidden = false
         } else {
             accessoryLabel.stringValue = ""
@@ -160,15 +193,18 @@ final class MenuRowCellView: NSTableCellView {
         }
         chevronImageView.isHidden = true
         self.toolTip = toolTip
+        updateColorsForCurrentStyle()
     }
 
     func configureAsFolder(attributedTitle: NSAttributedString, icon: NSImage?) {
+        rowKind = .folder
         setIcon(icon)
-        titleLabel.attributedStringValue = styledAttributedTitle(attributedTitle, color: .labelColor)
+        rawAttributedTitle = attributedTitle
         accessoryLabel.stringValue = ""
         accessoryLabel.isHidden = true
         chevronImageView.isHidden = false
         toolTip = nil
+        updateColorsForCurrentStyle()
     }
 }
 
@@ -208,14 +244,14 @@ private extension MenuRowCellView {
         addSubview(trailingStack)
 
         iconWidthConstraint = iconView.widthAnchor.constraint(equalToConstant: 0)
-        iconHeightConstraint = iconView.heightAnchor.constraint(equalToConstant: 16)
-        titleLeadingConstraint = titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 2)
+        iconHeightConstraint = iconView.heightAnchor.constraint(equalToConstant: 15)
+        titleLeadingConstraint = titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 0)
 
         NSLayoutConstraint.activate([
             chevronImageView.widthAnchor.constraint(equalToConstant: 10),
-            chevronImageView.heightAnchor.constraint(equalToConstant: 12),
+            chevronImageView.heightAnchor.constraint(equalToConstant: 11),
 
-            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
             iconWidthConstraint,
             iconHeightConstraint,
@@ -224,7 +260,7 @@ private extension MenuRowCellView {
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingStack.leadingAnchor, constant: -8),
 
-            trailingStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            trailingStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             trailingStack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }
@@ -232,17 +268,53 @@ private extension MenuRowCellView {
     func setIcon(_ image: NSImage?) {
         if let image {
             let fittedSize = Self.displaySize(for: image)
+            isTemplateIcon = image.isTemplate
             iconView.image = image
             iconView.isHidden = false
             iconWidthConstraint.constant = fittedSize.width
             iconHeightConstraint.constant = fittedSize.height
-            titleLeadingConstraint.constant = 8
+            titleLeadingConstraint.constant = 7
         } else {
+            isTemplateIcon = false
             iconView.image = nil
+            iconView.contentTintColor = nil
             iconView.isHidden = true
             iconWidthConstraint.constant = 0
-            iconHeightConstraint.constant = 16
-            titleLeadingConstraint.constant = 2
+            iconHeightConstraint.constant = 15
+            titleLeadingConstraint.constant = 0
+        }
+    }
+
+    func updateColorsForCurrentStyle() {
+        let isHighlighted = (backgroundStyle == .emphasized)
+
+        switch rowKind {
+        case .sectionHeader:
+            titleLabel.attributedStringValue = styledAttributedTitle(
+                rawAttributedTitle,
+                color: .secondaryLabelColor
+            )
+            iconView.contentTintColor = nil
+            chevronImageView.contentTintColor = .secondaryLabelColor
+
+        case let .item(isEnabled):
+            let titleColor: NSColor = isHighlighted
+                ? .white
+                : (isEnabled ? .labelColor : .tertiaryLabelColor)
+            titleLabel.attributedStringValue = styledAttributedTitle(rawAttributedTitle, color: titleColor)
+            accessoryLabel.textColor = isHighlighted
+                ? NSColor.white.withAlphaComponent(0.85)
+                : (isEnabled ? .secondaryLabelColor : .tertiaryLabelColor)
+            iconView.contentTintColor = isTemplateIcon ? (isHighlighted ? .white : .labelColor) : nil
+            chevronImageView.contentTintColor = isHighlighted ? .white : .secondaryLabelColor
+
+        case .folder:
+            titleLabel.attributedStringValue = styledAttributedTitle(
+                rawAttributedTitle,
+                color: isHighlighted ? .white : .labelColor
+            )
+            iconView.contentTintColor = isTemplateIcon ? (isHighlighted ? .white : .labelColor) : nil
+            chevronImageView.contentTintColor = isHighlighted ? .white : .secondaryLabelColor
         }
     }
 
@@ -262,12 +334,12 @@ private extension MenuRowCellView {
     }
 
     static func displaySize(for image: NSImage) -> NSSize {
-        let width = max(image.size.width, 16)
-        let height = max(image.size.height, 16)
+        let width = max(image.size.width, 15)
+        let height = max(image.size.height, 13)
         let scale = min(min(maxPreviewWidth / width, maxPreviewHeight / height), 1)
         return NSSize(
-            width: max(16, floor(width * scale)),
-            height: max(16, floor(height * scale))
+            width: max(15, floor(width * scale)),
+            height: max(13, floor(height * scale))
         )
     }
 }
@@ -277,19 +349,19 @@ private extension MenuRowCellView {
 enum ClipboardRowRenderer {
     static let rowCellID = NSUserInterfaceItemIdentifier("ClipboardMenuRowCell")
     static let separatorCellID = NSUserInterfaceItemIdentifier("ClipboardSeparatorCell")
-    static let intercellVerticalSpacing: CGFloat = 2
+    static let intercellVerticalSpacing: CGFloat = 0
 
     static func height(for row: ClipboardPanelRow) -> CGFloat {
         switch row {
         case let .item(_, _, icon, _, _, _, _, _, _):
-            if let icon, icon.size.height > 20 {
-                return min(64, ceil(icon.size.height)) + 8
+            if let icon, icon.size.height > 18 {
+                return min(64, ceil(icon.size.height)) + 4
             }
-            return 28
-        case .folder:
-            return 28
-        case .sectionHeader:
             return 22
+        case .folder:
+            return 22
+        case .sectionHeader:
+            return 20
         case .separator:
             return 9
         }
@@ -315,8 +387,8 @@ enum ClipboardRowRenderer {
             line.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(line)
             NSLayoutConstraint.activate([
-                line.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 10),
-                line.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -10),
+                line.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+                line.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
                 line.centerYAnchor.constraint(equalTo: container.centerYAnchor)
             ])
             return container

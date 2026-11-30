@@ -27,9 +27,9 @@ final class ClipboardSubmenuPanel: NSPanel {
     var onMouseEnter: (() -> Void)?
 
     private var panelWidth: CGFloat
-    private var maxPanelHeight: CGFloat
+    private var maxPanelHeight: CGFloat?
 
-    init(width: CGFloat = 280, maxHeight: CGFloat = 400) {
+    init(width: CGFloat = 280, maxHeight: CGFloat? = nil) {
         self.panelWidth = width
         self.maxPanelHeight = maxHeight
         super.init(
@@ -48,7 +48,7 @@ final class ClipboardSubmenuPanel: NSPanel {
         setupUI()
     }
 
-    func updateSizing(width: CGFloat, maxHeight: CGFloat) {
+    func updateSizing(width: CGFloat, maxHeight: CGFloat?) {
         panelWidth = width
         maxPanelHeight = maxHeight
     }
@@ -64,12 +64,14 @@ final class ClipboardSubmenuPanel: NSPanel {
         tableView.resetHoverState()
         tableView.reloadData()
 
-        let verticalPadding: CGFloat = 12
-        let contentHeight = ClipboardRowRenderer.totalContentHeight(for: rows) + verticalPadding
-        let finalHeight = min(max(contentHeight, 44), maxPanelHeight)
-
         let screen = parentWindow.screen ?? NSScreen.main
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let screenLimit = max(200, visible.height - 16)
+        let effectiveMaxHeight = maxPanelHeight.map { min($0, screenLimit) } ?? screenLimit
+
+        let verticalPadding: CGFloat = 10
+        let contentHeight = ClipboardRowRenderer.totalContentHeight(for: rows) + verticalPadding
+        let finalHeight = min(max(contentHeight, 40), effectiveMaxHeight)
 
         var originX = parentWindow.frame.maxX + 4
         if originX + panelWidth > visible.maxX - 8 {
@@ -79,7 +81,7 @@ final class ClipboardSubmenuPanel: NSPanel {
             originX = visible.minX + 8
         }
 
-        var originY = anchorScreenRect.maxY - finalHeight + 6
+        var originY = anchorScreenRect.maxY - finalHeight + 5
         if originY < visible.minY + 8 {
             originY = visible.minY + 8
         }
@@ -93,6 +95,9 @@ final class ClipboardSubmenuPanel: NSPanel {
             parentWindow.addChildWindow(self, ordered: .above)
         }
         orderFront(nil)
+        if !rows.isEmpty {
+            tableView.scrollRowToVisible(0)
+        }
         highlightFirstSelectable()
     }
 
@@ -162,8 +167,12 @@ private extension ClipboardSubmenuPanel {
             self?.onMouseEnter?()
         }
         tableView.onHoverRow = { [weak self] row in
-            guard let self, row >= 0, row < self.rows.count, self.rows[row].isSelectable else { return }
-            self.tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            guard let self else { return }
+            if row >= 0, row < self.rows.count, self.rows[row].isSelectable {
+                self.tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            } else {
+                self.tableView.deselectAll(nil)
+            }
         }
         tableView.onRowClick = { [weak self] row in
             self?.confirmSelection(at: row, modifierFlags: NSEvent.modifierFlags)
@@ -172,15 +181,16 @@ private extension ClipboardSubmenuPanel {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.documentView = tableView
         scrollView.drawsBackground = false
-        scrollView.hasVerticalScroller = true
-        scrollView.autohidesScrollers = true
+        // Match native NSMenu: hide scrollbar visuals while still allowing trackpad/wheel scrolling when overflowing.
+        scrollView.hasVerticalScroller = false
+        scrollView.hasHorizontalScroller = false
         effect.addSubview(scrollView)
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: effect.topAnchor, constant: 6),
+            scrollView.topAnchor.constraint(equalTo: effect.topAnchor, constant: 5),
             scrollView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -6)
+            scrollView.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -5)
         ])
     }
 
@@ -195,6 +205,10 @@ private extension ClipboardSubmenuPanel {
 extension ClipboardSubmenuPanel: NSTableViewDataSource, NSTableViewDelegate {
     func numberOfRows(in tableView: NSTableView) -> Int {
         rows.count
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        MenuHighlightRowView()
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {

@@ -58,7 +58,7 @@ final class ClipboardSearchPanelController: NSWindowController {
             maxHeight: configuration.maxSubmenuHeight
         )
         let panel = ClipboardSearchPanel(
-            contentRect: NSRect(x: 0, y: 0, width: configuration.panelWidth, height: configuration.maxPanelHeight)
+            contentRect: NSRect(x: 0, y: 0, width: configuration.panelWidth, height: 320)
         )
         super.init(window: panel)
         panel.delegate = self
@@ -154,24 +154,34 @@ final class ClipboardSearchPanelController: NSWindowController {
         tableView.resetHoverState()
         displayedRows = initialRows.isEmpty ? [.sectionHeader(config.emptyResultText)] : initialRows
         tableView.reloadData()
+
+        let targetScreen = NSScreen.screens.first { $0.frame.contains(screenPoint) } ?? NSScreen.main
+        let initialHeight = desiredPanelHeight(for: displayedRows, on: targetScreen)
+        position(panel: panel, near: screenPoint, height: initialHeight)
+
+        if !displayedRows.isEmpty {
+            tableView.scrollRowToVisible(0)
+        }
         if highlightsFirstItem {
             highlightFirstSelectableRow()
         } else {
             tableView.deselectAll(nil)
         }
 
-        let initialHeight = desiredPanelHeight(for: displayedRows)
-        position(panel: panel, near: screenPoint, height: initialHeight)
-
         isDismissing = false
-        if #available(macOS 14.0, *) {
-            NSApp.activate()
-        } else {
-            NSApp.activate(ignoringOtherApps: true)
-        }
+        // Force-activate this LSUIElement app so global hotkey / status bar opens immediately grant key + IME focus.
+        NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
-        panel.makeFirstResponder(searchField)
+        panel.orderFrontRegardless()
+        focusSearchField()
         installKeyMonitor()
+
+        // Re-assert search field focus on the next runloop turn after status bar click / WindowServer activation settles.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                self?.focusSearchFieldIfVisible()
+            }
+        }
     }
 
     func dismiss(restoreFocus: Bool, afterRestore: (@MainActor () -> Void)? = nil) {
@@ -207,6 +217,28 @@ final class ClipboardSearchPanelController: NSWindowController {
         } else {
             afterRestore?()
         }
+    }
+
+    func focusSearchField() {
+        guard let panel = window else { return }
+        if panel.firstResponder !== searchField.currentEditor() {
+            panel.makeFirstResponder(searchField)
+        }
+        if let editor = searchField.currentEditor() as? NSTextView {
+            editor.selectedRange = NSRange(location: editor.string.utf16.count, length: 0)
+            editor.inputContext?.activate()
+        }
+    }
+
+    func focusSearchFieldIfVisible() {
+        guard isVisible, !isDismissing else { return }
+        if !NSApp.isActive {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        if window?.isKeyWindow == false {
+            window?.makeKeyAndOrderFront(nil)
+        }
+        focusSearchField()
     }
 }
 
@@ -358,27 +390,28 @@ private extension ClipboardSearchPanelController {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.documentView = tableView
         scrollView.drawsBackground = false
-        scrollView.hasVerticalScroller = true
-        scrollView.autohidesScrollers = true
+        // Match native NSMenu: hide scrollbar visuals while still allowing trackpad/wheel scrolling when overflowing.
+        scrollView.hasVerticalScroller = false
+        scrollView.hasHorizontalScroller = false
 
         visualEffect.addSubview(searchField)
         visualEffect.addSubview(divider)
         visualEffect.addSubview(scrollView)
 
         NSLayoutConstraint.activate([
-            searchField.topAnchor.constraint(equalTo: visualEffect.topAnchor, constant: 10),
-            searchField.leadingAnchor.constraint(equalTo: visualEffect.leadingAnchor, constant: 10),
-            searchField.trailingAnchor.constraint(equalTo: visualEffect.trailingAnchor, constant: -10),
+            searchField.topAnchor.constraint(equalTo: visualEffect.topAnchor, constant: 8),
+            searchField.leadingAnchor.constraint(equalTo: visualEffect.leadingAnchor, constant: 8),
+            searchField.trailingAnchor.constraint(equalTo: visualEffect.trailingAnchor, constant: -8),
             searchField.heightAnchor.constraint(equalToConstant: 24),
 
-            divider.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
+            divider.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 6),
             divider.leadingAnchor.constraint(equalTo: visualEffect.leadingAnchor),
             divider.trailingAnchor.constraint(equalTo: visualEffect.trailingAnchor),
 
-            scrollView.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 4),
+            scrollView.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 3),
             scrollView.leadingAnchor.constraint(equalTo: visualEffect.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: visualEffect.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: visualEffect.bottomAnchor, constant: -6)
+            scrollView.bottomAnchor.constraint(equalTo: visualEffect.bottomAnchor, constant: -5)
         ])
     }
 
