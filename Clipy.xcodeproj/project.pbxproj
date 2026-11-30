@@ -276,7 +276,7 @@
 		2C707B34B5DA3FE8637CAF99 /* ClipboardPanelViews.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ClipboardPanelViews.swift; sourceTree = "<group>"; };
 		D945EB36935F00622B3BFFF8 /* ClipboardSubmenuPanel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ClipboardSubmenuPanel.swift; sourceTree = "<group>"; };
 		D616FD271E5D757862F67CFD /* ClipboardSearchPanelController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ClipboardSearchPanelController.swift; sourceTree = "<group>"; };
-		5C7FBCEB25B3199B56E7AC85 /* ClipboardSearchPanelController+Interaction.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ClipboardSearchPanelController+Interaction.swift; sourceTree = "<group>"; };
+		5C7FBCEB25B3199B56E7AC85 /* ClipboardSearchPanelController+Interaction.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "ClipboardSearchPanelController+Interaction.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
